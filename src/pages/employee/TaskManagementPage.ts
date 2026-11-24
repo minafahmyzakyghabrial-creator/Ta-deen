@@ -1,8 +1,12 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { RowActionMenu } from '@components/RowActionMenu';
+import { createLogger } from '@utils/logger';
+import { waitForScreenService } from '@utils/os-waits';
 import { BasePage } from '../BasePage';
 import { readNumber } from '@config/index';
 import { TaskResponsePage } from './TaskResponsePage';
+
+const log = createLogger('Employee');
 
 export interface EmployeeTask {
   readonly requestNumber: string;
@@ -94,10 +98,30 @@ export class TaskManagementPage extends BasePage {
 
   /** Searches the Licenses tab by exact request number and returns its tasks. */
   async search(requestNumber: string): Promise<EmployeeTask[]> {
+    // Read-only, so a lost reply is retried once on a reloaded page: TEST once never answered the search for 45 s
+    // (request 77930, 2026-11-23) although the same search had worked seconds before.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.runSearch(requestNumber);
+        break;
+      } catch (error) {
+        if (attempt >= 2 || !(error instanceof Error) || error.name !== 'TimeoutError') throw error;
+        log.warn(`Task search for ${requestNumber} got no reply (${error.message.split('\n')[0]}) — reloading and retrying once`);
+        await this.page.reload();
+      }
+    }
+    const rows = this.rows(requestNumber);
+    const tasks: EmployeeTask[] = [];
+    for (let i = 0; i < (await rows.count()); i++) tasks.push(await this.read(rows.nth(i), requestNumber));
+    return tasks;
+  }
+
+  private async runSearch(requestNumber: string): Promise<void> {
     await this.open();
     if (!(await this.searchInput.isVisible())) await this.page.getByText(/^البحث\(\d+\)/).first().click();
     await this.searchInput.fill(requestNumber);
-    // TEST sometimes drops the search ("The connection has timed out" toast, no response; seen 2026-12-03 on 78429) — retry.
+    // TEST sometimes drops the search ("The connection has timed out" toast, no response; seen 2026-12-03 on 78429) — retry
+    // the click here; search() additionally reloads the page and retries once when the reply never comes.
     for (let attempt = 1; ; attempt++) {
       try {
         await this.clickAndWaitForServer(this.page.getByRole('button', { name: 'البحث', exact: true }).filter({ visible: true }).first(), {
@@ -108,10 +132,6 @@ export class TaskManagementPage extends BasePage {
         if (attempt >= 3 || !(e instanceof Error) || !/Timeout/i.test(e.message)) throw e;
       }
     }
-    const rows = this.rows(requestNumber);
-    const tasks: EmployeeTask[] = [];
-    for (let i = 0; i < (await rows.count()); i++) tasks.push(await this.read(rows.nth(i), requestNumber));
-    return tasks;
   }
 
   private async read(row: Locator, requestNumber: string): Promise<EmployeeTask> {
@@ -136,14 +156,29 @@ export class TaskManagementPage extends BasePage {
     await menu.click('إسناد إلى');
     const dialog = this.page.getByRole('dialog').last();
     await expect(dialog).toBeVisible();
-    const self = dialog.locator('label').filter({ hasText: /^\s*لي\s*$/ }).first();
-    // The row's "⋯" balloon can stay open over the dialog and cover "لي" (UAT 2026-11-22, request 9645, two tasks
-    // listed): a pointer click then lands on the balloon's "إسناد إلى". Fall back to a click event on the label itself.
-    await self.click({ timeout: 5_000 }).catch(() => self.dispatchEvent('click'));
+    // The row menu's balloon can stay open over the dialog and cover "لي" ("… subtree intercepts pointer events", TEST 77930,
+    // 2026-11-23; UAT request 9645, 2026-11-22): move the pointer away so the hover menu closes; clickThrough() dispatches
+    // the click to the label if something still covers it.
+    await this.page.mouse.move(1, 1);
+    await this.clickThrough(dialog.locator('label').filter({ hasText: /^\s*لي\s*$/ }).first());
     await expect(dialog.getByRole('radio', { name: 'لي' })).toBeChecked();
-    await this.clickAndWaitForServer(dialog.getByRole('button', { name: 'حفظ', exact: true }), { action: 'ActionAssign_Self' });
+    const save = dialog.getByRole('button', { name: 'حفظ', exact: true });
+    const saved = waitForScreenService(this.page, { action: 'ActionAssign_Self' });
+    await this.clickThrough(save);
+    await saved;
     await expect(this.row(task).first().locator('td[data-header="الحالة"]')).toHaveText(/قيد التنفيذ/);
     return 'assigned';
+  }
+
+  /** Clicks `target`; when something stays on top of it (a leftover menu balloon), dispatches the click to it instead. */
+  private async clickThrough(target: Locator): Promise<void> {
+    try {
+      await target.click({ timeout: 5_000 });
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error;
+      log.warn('Something covers the assign dialog — clicking the control directly');
+      await target.dispatchEvent('click');
+    }
   }
 
   /** "الرد على الطلب" — opens the task's response page in a new tab. */

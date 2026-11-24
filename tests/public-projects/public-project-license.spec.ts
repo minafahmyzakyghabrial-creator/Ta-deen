@@ -1,6 +1,6 @@
 import { expect, test } from '@fixtures/test';
 import { EnvName, getEnvName, getRequestNumber, readVar, UserKey } from '@config/index';
-import { publicProjectLicenseData } from '@data/public-project-license.data';
+import { PublicProjectMineral, publicProjectLicenseData } from '@data/public-project-license.data';
 import { ApprovalWorkflow, PUBLIC_PROJECTS_FINAL_PAYMENT } from '@flows/approval-workflow.flow';
 
 /**
@@ -13,16 +13,19 @@ import { ApprovalWorkflow, PUBLIC_PROJECTS_FINAL_PAYMENT } from '@flows/approval
  *              (e.g. after a run stopped half-way). REQUEST_NUMBER overrides it per run.
  *   investor → investor who creates/owns the request ('investor2', 'investor3', …).
  *   employee → employee who answers the employee tasks ('employee1', …).
- *   mineral  → class-ج mineral (exact label as the screen shows it).
- *   quantity → tonnes of that mineral — at least the mineral's minimum capacity.
+ *   minerals → class-ج minerals of the licence, one or more (the list is multi-select): exact label as the screen
+ *              shows it, or a unique part of it, e.g. 'رخام') + tonnes, at least that mineral's minimum capacity.
+ *              Step 3's production quarters are set to the total of all minerals / 4.
  */
-const RUN: { env: EnvName; request: string; investor: UserKey; employee: UserKey; mineral: string; quantity: string } = {
+const RUN: { env: EnvName; request: string; investor: UserKey; employee: UserKey; minerals: PublicProjectMineral[] } = {
   env: 'test',
   request: '',
-  investor: 'investor2',
+  investor: 'investor3',
   employee: 'employee1',
-  mineral: 'البحص:(أي صخر ملائم للاستغلال كبحص)',
-  quantity: '200000',
+  minerals: [
+    { name: 'رمل', quantity: '200000' },
+    { name: 'رخام', quantity: '200000' },
+  ],
 };
 
 /** Environments where submitting real requests is allowed. */
@@ -37,7 +40,7 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  *
  * Investor submits (skipped when RUN.request / REQUEST_NUMBER is set):
  *   1. Requests → "طلب جديد" → service type → 6-step wizard (Licenses_PublicProjects, LicenseTypeId=29)
- *   2. معلومات الرخصة: project, contract dates, licence expiry, mineral + quantity, declarations
+ *   2. معلومات الرخصة: project, contract dates, licence expiry, minerals + quantities, declarations
  *   3. موقع الرخصة: project KML + licence KML outside it, licence map "تأكيد" (retries on overlap)
  *   4. خطة العمل والإنفاق: company info, production plan, extraction method, development works, equipment, attachments
  *   5. دراسة الأثر البيئي: water/energy sources, impacts popup, closure cost, attachments
@@ -79,8 +82,8 @@ test('Public projects building-materials licence: submit and approve to the fina
       });
 
       await test.step('Step 1 — معلومات الرخصة', async () => {
-        testInfo.annotations.push({ type: 'mineral', description: `${RUN.mineral} · ${RUN.quantity} t` });
-        await licence.fillLicenceInformation({ ...data.step1, mineral: RUN.mineral, mineralQuantity: RUN.quantity });
+        testInfo.annotations.push({ type: 'minerals', description: RUN.minerals.map((m) => `${m.name} · ${m.quantity} t`).join(' | ') });
+        await licence.fillLicenceInformation({ ...data.step1, minerals: RUN.minerals });
         expect(await licence.next()).toBe('موقع الرخصة');
       });
 
@@ -90,7 +93,9 @@ test('Public projects building-materials licence: submit and approve to the fina
       });
 
       await test.step('Step 3 — خطة العمل والإنفاق', async () => {
-        await licence.fillWorkPlan(data.workPlan, data.attachment);
+        // ONE production plan for the whole licence: its 4 quarters add up to the total of all minerals.
+        const totalTonnes = RUN.minerals.reduce((sum, m) => sum + Number(m.quantity), 0);
+        await licence.fillWorkPlan({ ...data.workPlan, quarterTonnes: String(Math.round(totalTonnes / 4)) }, data.attachment);
         expect(await licence.next()).toBe('دراسة الأثر البيئي');
       });
 

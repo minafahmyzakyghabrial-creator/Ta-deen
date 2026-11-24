@@ -6,6 +6,12 @@ import { deepMerge, loadOptionalTestData } from './test-data';
  * (request 76846 submitted). Override any key in
  *   test-data/common/public-project-license.json  or  test-data/<env>/public-project-license.json
  */
+/** One class-ج mineral of the licence and its quantity in tonnes. */
+export interface PublicProjectMineral {
+  readonly name: string;
+  readonly quantity: string;
+}
+
 export interface PublicProjectLicenseData {
   readonly serviceType: string;
   readonly attachment: string;
@@ -19,10 +25,12 @@ export interface PublicProjectLicenseData {
      * after the contract end; both are set to the same date. Long periods (12+ months) were refused on TEST.
      */
     readonly durationMonths: number;
-    /** Class-ج mineral (exact option label). */
-    readonly mineral: string;
-    /** Tonnes; must be at least the mineral's minimum capacity (10 000 was refused, 200 000 accepted). */
-    readonly mineralQuantity: string;
+    /**
+     * Class-ج minerals — the list is multi-select (VERIFIED on TEST 2026-11-21): each chosen mineral gets its own
+     * quantity row. `name` = exact option label; `quantity` = tonnes, at least that mineral's minimum capacity
+     * (10 000 was refused for البحص, 200 000 accepted).
+     */
+    readonly minerals: readonly PublicProjectMineral[];
   };
   readonly location: {
     /** Project area: square of this side (km), random point anywhere in Saudi Arabia. */
@@ -74,8 +82,7 @@ export function defaultPublicProjectLicenseData(): PublicProjectLicenseData {
       contractValue: '1000000',
       contractStartMonthsAgo: 1,
       durationMonths: 1,
-      mineral: 'البحص:(أي صخر ملائم للاستغلال كبحص)',
-      mineralQuantity: '200000',
+      minerals: [{ name: 'البحص:(أي صخر ملائم للاستغلال كبحص)', quantity: '200000' }],
     },
     location: { projectSideKm: 2, licenceSideKm: 0.4, licenceOffsetKm: 3, maxAttempts: 10, mapTimeoutMs: 180_000, submitRetries: 3 },
     workPlan: {
