@@ -1,6 +1,6 @@
 import { TestInfo } from '@playwright/test';
 import { expect, test } from '@fixtures/test';
-import { EnvName, getEnvName, readVar, UserKey } from '@config/index';
+import { EnvName, getEnvName, getRequestNumber, readVar, UserKey } from '@config/index';
 import { FeedbackMessage } from '@components/FeedbackMessage';
 import { EmployeePortal } from '@pages/employee/EmployeePortal';
 import { InvestorPortal } from '@pages/investor/InvestorPortal';
@@ -24,6 +24,13 @@ import { splitRules, WizardValidationError } from '@utils/validation';
  *               e.g. UAT_INVESTOR2_USERNAME / UAT_INVESTOR2_PASSWORD.
  *   stopAt    → stop the workflow when this employee task opens (left untouched), e.g. /الامتثال الفني/;
  *               undefined runs the request to the end ("مكتمل").
+ *   request   → '' : create NEW requests (RUN.licenses of them).
+ *               '<number>' : continue THAT request from where it is (REQUEST_NUMBER overrides it per run):
+ *                 - draft ("مسودة"): opened with "تعديل", Next through every step that is already complete, then the
+ *                   first incomplete step and the rest are filled and the request is submitted;
+ *                 - submitted: straight to the employee tasks / payments / approvals;
+ *                 - "مكتمل": nothing left to do; rejected / cancelled: the test fails (it cannot be continued).
+ *               $env:REQUEST_NUMBER="77818"; npx playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium --headed
  *
  * How many run AT THE SAME TIME is capped by Playwright's worker count, which can only be set in
  * playwright.config / on the command line — not per file. Default here: half the CPU cores (2 on a
@@ -31,12 +38,13 @@ import { splitRules, WizardValidationError } from '@utils/validation';
  *
  *   npx playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium --workers=3
  */
-const RUN: { env: EnvName; licenses: number; investor: UserKey; employee: UserKey; stopAt?: RegExp } = {
+const RUN: { env: EnvName; licenses: number; request: string; investor: UserKey; employee: UserKey; stopAt?: RegExp } = {
   env: 'test',
   licenses: 1,
+  request: '',
   investor: 'investor2',
   employee: 'employee1',
-  //stopAt: /الامتثال الفني/,
+ // stopAt: /خطة العمل و الانفاق/,
 };
 
 /** Environments where creating and completing new requests is allowed. */
@@ -55,20 +63,20 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
-  category: 'ب',
+  category: 'أ',
   /** مدة الرخصة (سنوياً): '1' … '5' */
   durationYears: '1',
   /** المعادن: one or more, e.g. ['ذهب'] or ['ذهب', 'نحاس'] — the list depends on the category */
-  minerals: ['أحجار الزينة : جرانيت'],
+  minerals: ['كسر رخام'],
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };
-
+//البحص:(أي صخر ملائم للاستغلال كبحص)
 /**
  * Step 2 — "موقع الطلب": area of the land in km², placed at a random point of the region being tried.
  * A larger area overlaps existing licences ("تقاطع المواقع") more often, so expect more map attempts.
  */
-const LAND_AREA_KM2 = 1.5;
+const LAND_AREA_KM2 = 0.9;
 
 /**
  * Step 2 — shape of the generated land. Both have exactly LAND_AREA_KM2:
@@ -108,14 +116,26 @@ const LOCATION_SAVE_RETRIES = 3;
  */
 test.describe.configure({ mode: 'parallel' });
 
-for (let license = 1; license <= RUN.licenses; license++) {
-  const title = RUN.licenses > 1 ? ` #${license}` : '';
-  test(`Exploration License: new request${title} — create, submit and complete @e2e`, async ({ investor, employee }, testInfo) => {
-    await createAndCompleteLicense(investor, employee, testInfo);
+/** Request to continue instead of creating new ones ('' = create new). */
+const resumed = readVar('REQUEST_NUMBER') ?? RUN.request.trim();
+
+if (resumed) {
+  test(`Exploration License: continue request ${resumed} — from its current step to completion @e2e`, async ({ investor, employee }, testInfo) => {
+    await createAndCompleteLicense(investor, employee, testInfo, getRequestNumber(resumed));
   });
+} else {
+  for (let license = 1; license <= RUN.licenses; license++) {
+    const title = RUN.licenses > 1 ? ` #${license}` : '';
+    test(`Exploration License: new request${title} — create, submit and complete @e2e`, async ({ investor, employee }, testInfo) => {
+      await createAndCompleteLicense(investor, employee, testInfo);
+    });
+  }
 }
 
-async function createAndCompleteLicense(investor: InvestorPortal, employee: EmployeePortal, testInfo: TestInfo): Promise<void> {
+/** Statuses after which a request cannot be continued. */
+const CLOSED_STATUS = /مرفوض|رفض|ملغ[يى]|إلغاء|الغاء|محذوف|منته/;
+
+async function createAndCompleteLicense(investor: InvestorPortal, employee: EmployeePortal, testInfo: TestInfo, resumeRequest = ''): Promise<void> {
   test.setTimeout(60 * 100_000);
   test.skip(!AUTHORISED_ENVS.includes(getEnvName()), `Creates and completes new requests — authorised on ${AUTHORISED_ENVS.join(', ')} only.`);
   const data = newExplorationRequestData();
@@ -125,8 +145,11 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
   const license = investor.explorationLicense;
   const wizard = license.wizard;
   const flow = new ExplorationLicenseFlow(investor);
-  let requestNumber = '';
-  let workflow: ApprovalWorkflow | undefined;
+  let requestNumber = resumeRequest;
+  let workflow: ApprovalWorkflow | undefined = requestNumber ? new ApprovalWorkflow(investor, employee, requestNumber) : undefined;
+  /** Wizard step index the run starts filling from: 0 for a new request, the first incomplete step of a draft,
+   *  undefined when the request is already submitted (no wizard). */
+  let startAt: number | undefined = requestNumber ? undefined : 0;
 
   const next = async () => {
     const change = await wizard.next();
@@ -147,14 +170,43 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
   };
 
   try {
-    await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
-      await investor.requests.open();
-      await investor.requests.startNewRequest(data.serviceType);
-      await license.expectNewLoaded();
-      await wizard.expectActive(0);
-    });
+    if (!requestNumber) {
+      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
+        await investor.requests.open();
+        await investor.requests.startNewRequest(data.serviceType);
+        await license.expectNewLoaded();
+        await wizard.expectActive(0);
+      });
+    } else {
+      const status = await test.step(`Request ${requestNumber}: current status`, () => workflow!.requestStatus());
+      testInfo.annotations.push({ type: 'continued request', description: `${requestNumber} (${status})` });
+      if (/مكتمل/.test(status)) {
+        testInfo.annotations.push({ type: 'nothing to do', description: `Request ${requestNumber} is already "${status}"` });
+        return;
+      }
+      if (CLOSED_STATUS.test(status)) throw new Error(`Request ${requestNumber} is "${status}" — it cannot be continued. Set another request or '' for a new one.`);
+      if (/مسودة/.test(status)) {
+        startAt = await test.step(`Investor: open draft ${requestNumber} → Next through the completed steps`, async () => {
+          const { steps } = await flow.openRequest(requestNumber);
+          // A draft always opens on step 1. Every step the app lets through with Next is already complete; the
+          // first one it refuses is where the draft stopped. The last step ("الشروط والأحكام") has no Next.
+          while (!(await flow.isOnLastStep())) {
+            const change = await wizard.next();
+            if (!change.moved) {
+              testInfo.annotations.push({ type: `"${change.from}" incomplete`, description: splitRules(change.errors).join(' | ') });
+              await new FeedbackMessage(investor.page).closeAll();
+              break;
+            }
+            testInfo.annotations.push({ type: 'already complete', description: change.from });
+          }
+          const index = await wizard.activeIndex();
+          testInfo.annotations.push({ type: 'draft continues at', description: `step ${index + 1} of ${steps.length} — ${steps[index]}` });
+          return index;
+        });
+      }
+    }
 
-    await test.step('Step 1 — معلومات الطلب', async () => {
+    if (startAt === 0) await test.step('Step 1 — معلومات الطلب', async () => {
       testInfo.annotations.push({
         type: 'licence details',
         description: `${LICENSE_DETAILS.category} · ${LICENSE_DETAILS.durationYears} yr · ${LICENSE_DETAILS.minerals.join(', ')} · ${LICENSE_DETAILS.miningComplex}`,
@@ -166,14 +218,25 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
       const saved = investor.page.waitForResponse((r) => r.url().includes('/ActionSave_licenseInfo'), { timeout: 120_000 });
       await next();
       const { data: savedData } = await (await saved).json();
-      requestNumber = String(savedData?.LicenseReqId ?? '');
-      expect(requestNumber, 'Request number returned when step 1 was saved').toMatch(/^\d+$/);
+      const savedNumber = String(savedData?.LicenseReqId ?? '');
+      expect(savedNumber, 'Request number returned when step 1 was saved').toMatch(/^\d+$/);
+      if (requestNumber) expect(savedNumber, 'Request number of the continued draft').toBe(requestNumber);
+      requestNumber = savedNumber;
       testInfo.annotations.push({ type: 'request', description: requestNumber });
       workflow = new ApprovalWorkflow(investor, employee, requestNumber);
       await wizard.expectActive(1);
     });
 
-    await test.step(`Step 2 — موقع الطلب: ${LAND_AREA_KM2} km² ${LAND_SHAPE} KML upload, map check, retry until confirmed`, async () => {
+    if (startAt !== undefined && startAt <= 1) await test.step(`Step 2 — موقع الطلب: ${LAND_AREA_KM2} km² ${LAND_SHAPE} KML upload, map check, retry until confirmed`, async () => {
+      // A draft continued from step 1 may already have a saved location: try Next first.
+      if (resumeRequest && startAt === 0) {
+        const change = await wizard.next();
+        if (change.moved) {
+          testInfo.annotations.push({ type: 'location', description: 'already saved in the draft — kept' });
+          return;
+        }
+        await new FeedbackMessage(investor.page).closeAll();
+      }
       testInfo.annotations.push({ type: 'land area', description: `${LAND_AREA_KM2} km² (${side.toFixed(3)} × ${side.toFixed(3)} km)` });
       try {
         // A location the map seemed to accept can still be missing on Next ("رجاءاً تحديد الموقع"): place it again.
@@ -195,7 +258,7 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
       testInfo.annotations.push({ type: 'location attempts', description: String(license.location.attempts.length) });
     });
 
-    await test.step('Steps 3–8 — same as the draft test, then submit', async () => {
+    if (startAt !== undefined) await test.step('Steps 3–8 — same as the draft test, then submit', async () => {
       const reports: StepReport[] = [];
       for (;;) {
         reports.push(await flow.fillCurrentStep());
