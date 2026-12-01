@@ -55,11 +55,11 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
-  category: 'أ',
+  category: 'ب',
   /** مدة الرخصة (سنوياً): '1' … '5' */
   durationYears: '1',
   /** المعادن: one or more, e.g. ['ذهب'] or ['ذهب', 'نحاس'] — the list depends on the category */
-  minerals: ['كسر رخام'],
+  minerals: ['أحجار الزينة : جرانيت'],
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };
