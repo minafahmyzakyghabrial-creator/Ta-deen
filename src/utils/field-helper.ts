@@ -97,7 +97,13 @@ export async function uploadIfEmpty(slot: Locator, relativeFile: string): Promis
  * `original` is the `input.flatpickr-input` (e.g. `input[id$="Input_ContractStartDate"]`); `isoDate` YYYY-MM-DD.
  */
 export async function pickDate(original: Locator, isoDate: string): Promise<FillResult> {
-  if ((await original.inputValue()) === isoDate) return 'kept';
+  // Some date inputs keep a date-time in their value attribute ("2026-12-01T00:00", BMQ environmental permit, TEST
+  // 2026-12-08); as type=date the browser then reports "" — read the attribute too.
+  const current = async () => {
+    const value = await original.inputValue();
+    return value || ((await original.getAttribute('value')) ?? '').slice(0, 10);
+  };
+  if ((await current()) === isoDate) return 'kept';
   const page = original.page();
   const [y, m, d] = isoDate.split('-').map(Number);
   const alt = original.locator('xpath=following-sibling::input[1]');
@@ -115,7 +121,7 @@ export async function pickDate(original: Locator, isoDate: string): Promise<Fill
     .locator('.flatpickr-day:not(.prevMonthDay):not(.nextMonthDay):not(.flatpickr-disabled)', { hasText: new RegExp(`^${d}$`) })
     .first()
     .click();
-  await expect(original, `Date ${isoDate} was not accepted (outside the allowed range?)`).toHaveValue(isoDate);
+  await expect.poll(current, { message: `Date ${isoDate} was not accepted (outside the allowed range?)` }).toBe(isoDate);
   await activity.idle();
   return 'filled';
 }

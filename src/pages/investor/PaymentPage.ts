@@ -106,7 +106,9 @@ export class PaymentPage extends BasePage {
 
   private parse(text: string): Bill | undefined {
     const id = text.match(/الرقم المرجعي(?: لنظام سداد)?\s*#?\s*(\d{6,})/)?.[1];
-    const fee = text.match(/(رسوم[^\d]{0,60}?)\s*([\d,]+(?:\.\d+)?)/);
+    // BMQ "دفع إصدار الرخصة" labels the amount in English: "License fees 20000" (TEST 2026-12-08, request 78580) —
+    // read that first, so the Arabic notice above it ("… خلال 30 ايام") is never taken for the fee.
+    const fee = text.match(/(License fees?|Fees?)\s*([\d,]+(?:\.\d+)?)/i) ?? text.match(/(رسوم[^\d]{0,60}?)\s*([\d,]+(?:\.\d+)?)/);
     const amount = fee ? Number(fee[2].replace(/,/g, '')) : 0;
     return id && amount > 0 ? { billId: id, amount, description: fee![1].trim() } : undefined;
   }

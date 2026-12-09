@@ -16,6 +16,8 @@ export interface SmallMiningLicenseData {
     readonly durationYears: string;
     /** "المعادن": empty = the first mineral the exploration licence offers. */
     readonly minerals: readonly string[];
+    /** "المجمع التعديني" (BMQ): "داخل المجمعات التعدينية" | "خارج المجمعات التعدينية". Unset = field not touched. */
+    readonly miningComplex?: string;
   };
   readonly location: {
     /** The licence part must stay under the map's max area (the map is opened with dblMaxArea=1 km²). */

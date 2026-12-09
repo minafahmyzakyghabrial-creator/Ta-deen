@@ -1,9 +1,9 @@
 {
   "scenarios": {
-    "availableLand": { "licenseNumber": "20260311313", "transfereeCR": "1010798976" },
+    "availableLand": { "licenseNumber": "20260311528", "transfereeCR": "1010250838", "transferor": "investor2", "transferee": "investor3" },
     "conditionedLand": { "licenseNumber": "20260311312", "transfereeCR": "1010798976" },
     "rework": {
-      "licenseNumber": "20260311310",
+      "licenseNumber": "20260311528",
       "transfereeCR": "1010798976",
       "rework": {
         "section": "الأثر الاجتماعي",

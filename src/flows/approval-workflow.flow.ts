@@ -236,7 +236,15 @@ export class ApprovalWorkflow {
     try {
       const utility = new PaymentNotificationPage(utilityPage);
       await utility.open();
-      const result = await utility.notify(bill.billId, bill.amount, { setAmount });
+      // A bill whose amount differs from the template was refused with 400 while pmtAmt kept the template's value
+      // (BMQ "رسوم إيجار سطحي" 25000, TEST 2026-12-08; earlier transfer bills): the refused call paid nothing, so it is
+      // sent once more with the bill amount — the rule the user chose for transfer bills (2026-10-30).
+      const result = await utility.notify(bill.billId, bill.amount, { setAmount }).catch(async (e: Error) => {
+        if (setAmount || !/400/.test(e.message)) throw e;
+        log.payment.warn(`Bill ${bill.billId}: template amount refused (${e.message.split(' (')[0]}) — retrying with pmtAmt = ${bill.amount}`);
+        await utility.open();
+        return utility.notify(bill.billId, bill.amount, { setAmount: true });
+      });
       log.payment.info(`Notification called for ${bill.billId} — response: ${result.response || '(empty)'}`);
       this.context.bills.push({ ...result, amount: bill.amount, paidAt: new Date().toISOString(), task, verified: false });
       this.save();

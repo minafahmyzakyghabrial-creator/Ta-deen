@@ -6,6 +6,7 @@ import { ExplorationLicensePage } from './exploration-license/ExplorationLicense
 import { PublicProjectLicensePage } from './public-projects/PublicProjectLicensePage';
 import { PublicProjectExtensionPage } from './public-projects/PublicProjectExtensionPage';
 import { SmallMiningLicensePage } from './small-mining/SmallMiningLicensePage';
+import { BmqLicensePage } from './bmq/BmqLicensePage';
 
 /**
  * Entry point to every Investor page object for ONE user session.
@@ -37,6 +38,10 @@ export class InvestorPortal {
   /** "إصدار رخصة تعدين" — the same Licenses_MSM wizard as the small mine licence (In_LicenseType=8 instead of 13). */
   get miningLicense() {
     return new SmallMiningLicensePage(this.page);
+  }
+  /** "إصدار رخصة محجر مواد بناء" — Licenses_BMQ wizard (In_LicenseType=12), built on the small mine page object. */
+  get bmqLicense() {
+    return new BmqLicensePage(this.page);
   }
   get publicProjectExtension() {
     return new PublicProjectExtensionPage(this.page);

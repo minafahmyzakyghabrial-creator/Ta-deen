@@ -43,7 +43,9 @@ export class TransfereeLicenseInfoStep extends WizardStep<TransfereeLicenseInfoD
     } else {
       // Unlike the issuance wizard, this popup picks from the company's REGISTERED experts (multi-select
       // "اختر الخبير" + "حفظ"), VERIFIED on TEST 2026-10-30.
-      await this.technical.getByRole('button', { name: /إضافة خبير جيولوجي جديد/ }).click();
+      // Label was "إضافة خبير جيولوجي جديد"; on TEST 2026-12-03 it is just "إضافة" under "الخبراء الجيولوجيين".
+      // The consultant table below also has "إضافة" (uploads) — so only buttons outside the table.
+      await this.technical.locator('button:not(table *)').filter({ hasText: /^\s*إضافة( خبير جيولوجي جديد)?\s*$/ }).first().click();
       const dialog = this.page.getByRole('dialog').filter({ visible: true }).last();
       await expect(dialog.getByRole('button', { name: 'حفظ', exact: true })).toBeVisible();
       const picked = await this.pickExperts(dialog, d.geologists);

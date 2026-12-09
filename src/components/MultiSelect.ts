@@ -52,6 +52,28 @@ export class MultiSelect extends BaseComponent {
     return texts;
   }
 
+  /**
+   * Tries the options in order (up to `max`) until one stays selected. For a list whose first option does not stick
+   * (BMQ impacts popup › "المياه والمياه الجوفية" › "إجراءات التخفيف من الآثار", TEST 2026-12-08). Returns the kept one.
+   */
+  async selectAnyThatSticks(max = 6): Promise<string[]> {
+    for (let i = 0; i < max; i++) {
+      await this.setOpen(true);
+      const box = await this.dropbox();
+      if (!(await box.locator('.vscomp-option').first().waitFor({ timeout: 10_000 }).then(() => true, () => false))) break;
+      const options = box.locator('.vscomp-option');
+      if (i >= (await options.count())) break;
+      const option = options.nth(i);
+      const label = (await option.innerText()).trim();
+      await option.scrollIntoViewIfNeeded().catch(() => undefined);
+      await option.click();
+      await this.setOpen(false);
+      if ((await this.selected()).length) return [label];
+    }
+    await this.setOpen(false).catch(() => undefined);
+    return [];
+  }
+
   /** Selects the given options; with no labels, selects the first available option. */
   async select(labels: readonly string[] = []): Promise<string[]> {
     await this.setOpen(true);

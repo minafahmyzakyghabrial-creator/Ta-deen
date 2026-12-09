@@ -42,7 +42,7 @@ const RUN: {
 } = {
   env: 'test',
   licenses: 1,
-  explorationLicences: ['20260311466'],
+  explorationLicences: ['20260311529'],
   request: '',
   bill: '',
   investor: 'investor2',

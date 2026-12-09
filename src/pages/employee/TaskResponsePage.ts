@@ -81,9 +81,9 @@ export class TaskResponsePage extends BasePage {
     throw new Error(`The assessment wizard did not reach its submit button within ${maxParts} parts.`);
   }
 
-  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900). */
+  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580). */
   async expectLoaded(requestNumber: string): Promise<void> {
-    await this.page.waitForURL(new RegExp(`Request(_PublicProjects)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
+    await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
     await expect(this.page.getByRole('tab', { name: 'الرد على الطلب' })).toBeVisible({ timeout: 150_000 });
   }
 

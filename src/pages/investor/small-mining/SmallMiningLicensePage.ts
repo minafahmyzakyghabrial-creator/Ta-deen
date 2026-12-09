@@ -90,19 +90,37 @@ export class SmallMiningLicensePage extends BasePage {
   readonly wizard: Wizard;
   readonly attempts: SmallMiningLocationAttempt[] = [];
 
+  // ---- what differs between the Licenses_MSM wizard (small mine, mining) and similar wizards (BMQ subclass)
+  /** URL of the wizard page. */
+  protected readonly urlPattern: RegExp = /\/New_Mining_License\?/;
+  /** Step label → block name passed to stepBlock(). */
+  protected readonly steps: Readonly<Record<string, string>> = SMALL_MINING_STEPS;
+  /** Selector matching any step container (rowsOf() stops there). */
+  protected readonly stepsRootSelector: string = '[data-block^="MiningRequestSteps."]';
+  /** Server action that saves step 1 and returns Out_NUM_LicenseRequestId. */
+  protected readonly saveAction: string = 'ActionCreateOrUpdate_MiningLicenseRequest_BL';
+  /** The "المعادن" Virtual-Select in step 1. */
+  protected readonly mineralsSelector: string = '[data-block="Common.Minerals_DD"] [role=combobox]';
+  /** Step 1 has the declarations with "تطبيق على الكل". */
+  protected readonly hasStep1Declarations: boolean = true;
+  /** Block of the step whose "إرسال" submits the request. */
+  protected readonly submitBlock: string = 'Payment';
+  /** The success dialog must carry a SADAD bill. */
+  protected readonly billRequiredOnSubmit: boolean = true;
+
   constructor(page: Page) {
     super(page, 'investor');
     this.wizard = new Wizard(page);
   }
 
-  private stepBlock(block: string): Locator {
+  protected stepBlock(block: string): Locator {
     return this.page.locator(`[data-block="MiningRequestSteps.${block}"]`);
   }
 
   /** The wizard (new or an opened draft) is shown and its first data load has finished. */
   async expectLoaded(): Promise<void> {
     const activity = trackServerActivity(this.page);
-    await this.page.waitForURL(/\/New_Mining_License\?/, { waitUntil: 'commit', timeout: 150_000 });
+    await this.page.waitForURL(this.urlPattern, { waitUntil: 'commit', timeout: 150_000 });
     await expect(this.wizard.steps.first()).toBeVisible({ timeout: 150_000 });
     await expect(this.wizard.nextButton).toBeVisible({ timeout: 150_000 });
     await activity.idle(1_000, 120_000);
@@ -130,14 +148,27 @@ export class SmallMiningLicensePage extends BasePage {
   async fillLicenceInformation(explorationLicence: string, d: SmallMiningLicenseData['licenceInformation']): Promise<{ licence: string; minerals: string[] }> {
     const step = this.stepBlock('LicenseInformation');
     await expect(step).toBeVisible({ timeout: 150_000 });
-    const applyAll = step.getByRole('button', { name: 'تطبيق على الكل', exact: true });
-    // The declarations stay locked while the company fails an eligibility check ("التحقق من الأهلية").
-    await expect(applyAll, 'Declarations are locked — the company fails an eligibility check').toBeEnabled({ timeout: 90_000 });
-    if (await step.locator('[data-block$="Declaration"] input[type=checkbox]:not(:checked)').count()) await applyAll.click();
-    await expect(step.locator('[data-block$="Declaration"] input[type=checkbox]:not(:checked)')).toHaveCount(0);
+    if (this.hasStep1Declarations) {
+      const applyAll = step.getByRole('button', { name: 'تطبيق على الكل', exact: true });
+      // The declarations stay locked while the company fails an eligibility check ("التحقق من الأهلية").
+      await expect(applyAll, 'Declarations are locked — the company fails an eligibility check').toBeEnabled({ timeout: 90_000 });
+      if (await step.locator('[data-block$="Declaration"] input[type=checkbox]:not(:checked)').count()) await applyAll.click();
+      await expect(step.locator('[data-block$="Declaration"] input[type=checkbox]:not(:checked)')).toHaveCount(0);
+    } else {
+      await trackServerActivity(this.page).idle(1_000, 120_000);
+    }
+
+    // BMQ: the "المجمع التعديني" radio comes first; the "رخصة الكشف" list is chosen after it.
+    if (d.miningComplex) await this.chooseMiningComplex(step, d.miningComplex);
 
     const select = step.locator('select[id$="Dropdown_LicenseId"]');
-    const offered = (await select.locator('option').allInnerTexts()).map((t) => t.trim()).slice(1);
+    const offeredLicences = async () => (await select.locator('option').allInnerTexts()).map((t) => t.trim()).slice(1);
+    // The list may (re)load after the radio click: wait until it offers the wanted licence (or anything, when none is set).
+    await expect
+      .poll(async () => (explorationLicence ? (await offeredLicences()).includes(explorationLicence) : (await offeredLicences()).length > 0), { timeout: 60_000 })
+      .toBe(true)
+      .catch(() => undefined);
+    const offered = await offeredLicences();
     const licence = explorationLicence || offered[0];
     if (!licence) throw new Error('The investor has no exploration licence ("رخصة الكشف") to base a small mine licence on.');
     if (!offered.includes(licence)) {
@@ -151,12 +182,22 @@ export class SmallMiningLicensePage extends BasePage {
     }
 
     const duration = step.locator('select[id$="LicenseDurationDropdown"]');
+    const chosenDuration = () => duration.evaluate((el: HTMLSelectElement) => (el.selectedIndex > 0 ? el.selectedOptions[0].text.trim() : ''));
     if (await duration.isEnabled()) {
-      const chosen = await duration.evaluate((el: HTMLSelectElement) => (el.selectedIndex > 0 ? el.selectedOptions[0].text.trim() : ''));
-      if (chosen !== d.durationYears) await duration.selectOption({ label: d.durationYears });
+      if ((await chosenDuration()) !== d.durationYears) {
+        const options = (await duration.locator('option').allInnerTexts()).map((t) => t.trim()).filter((t) => /^\d+$/.test(t));
+        if (!options.includes(d.durationYears)) {
+          throw new Error(`"مدة الرخصة" does not offer ${d.durationYears} year(s). Offered: ${options.join(', ')}`);
+        }
+        await duration.selectOption({ label: d.durationYears });
+      }
+    }
+    const usedDuration = await chosenDuration();
+    if (usedDuration !== d.durationYears) {
+      throw new Error(`"مدة الرخصة" is ${usedDuration || '(empty)'} — expected ${d.durationYears} year(s) (field ${(await duration.isEnabled()) ? 'enabled' : 'locked by the app'}).`);
     }
 
-    const minerals = new MultiSelect(step.locator('[data-block="Common.Minerals_DD"] [role=combobox]').first());
+    const minerals = new MultiSelect(step.locator(this.mineralsSelector).first());
     let picked = await minerals.selected();
     if (d.minerals.length ? d.minerals.some((m) => !picked.includes(m)) : !picked.length) picked = await minerals.select(d.minerals);
     await trackServerActivity(this.page).idle(800);
@@ -164,9 +205,31 @@ export class SmallMiningLicensePage extends BasePage {
     return { licence, minerals: picked };
   }
 
+  /**
+   * "المجمع التعديني" (BMQ step 1): the radio button labelled `choice` (e.g. "خارج المجمعات التعدينية"), clicked before
+   * the "رخصة الكشف" list. Falls back to a native select offering `choice`.
+   */
+  private async chooseMiningComplex(step: Locator, choice: string): Promise<void> {
+    const activity = trackServerActivity(this.page);
+    const radio = step.getByRole('radio', { name: choice, exact: true });
+    const select = step.locator('select').filter({ has: this.page.locator('option', { hasText: choice }) }).first();
+    if (await radio.count()) {
+      if (!(await radio.first().isChecked())) await radio.first().check({ force: true });
+    } else if (await select.count()) {
+      const current = await select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.text.trim() ?? '');
+      if (current !== choice) await select.selectOption({ label: choice });
+    } else {
+      const label = step.getByText(choice, { exact: true }).first();
+      if (!(await label.count())) throw new Error(`Step 1 has no "المجمع التعديني" choice "${choice}".`);
+      await label.click();
+    }
+    await activity.idle(800);
+    log.info(`Step 1: المجمع التعديني = ${choice}`);
+  }
+
   /** Saves step 1 (Next) and returns the request number the server assigned. */
   async saveLicenceInformation(): Promise<string> {
-    const saved = this.page.waitForResponse((r) => r.url().includes('/ActionCreateOrUpdate_MiningLicenseRequest_BL'), { timeout: 180_000 });
+    const saved = this.page.waitForResponse((r) => r.url().includes(`/${this.saveAction}`), { timeout: 180_000 });
     await this.next();
     const body = await (await saved).json();
     const number = String(body?.data?.Out_NUM_LicenseRequestId ?? '');
@@ -177,7 +240,7 @@ export class SmallMiningLicensePage extends BasePage {
   // ------------------------------------------------------------------ step 2
 
   /** Corners shown in the coordinates table (X = longitude, Y = latitude; the last row closes the ring). */
-  private async corners(): Promise<(LatLon & { prefix: string })[]> {
+  protected async corners(): Promise<(LatLon & { prefix: string })[]> {
     return this.stepBlock('LicenseLocation')
       .locator('input[id$="-X_DG"]')
       .evaluateAll((els) =>
@@ -278,7 +341,7 @@ export class SmallMiningLicensePage extends BasePage {
    * "انظر على الخريطة" → waits for the map's verdict → "تأكيد". Returns the messages shown. With `press` false the map
    * already on the page is read as it is ("استخدم نفس موقع رخصة الاستكشاف" loads it by itself and has no button).
    */
-  private async checkOnMap(timeout: number, press = true): Promise<string> {
+  protected async checkOnMap(timeout: number, press = true): Promise<string> {
     let map: Frame | undefined;
     if (press) {
       const previous = this.mapFrame()?.url();
@@ -337,8 +400,8 @@ export class SmallMiningLicensePage extends BasePage {
    */
   async fillCurrentStep(d: SmallMiningLicenseData): Promise<string[]> {
     const label = await this.activeStep();
-    const block = SMALL_MINING_STEPS[label];
-    if (!block) throw new Error(`Unknown small mine wizard step "${label}"`);
+    const block = this.steps[label];
+    if (!block) throw new Error(`Unknown wizard step "${label}"`);
     const step = this.stepBlock(block);
     await expect(step).toBeVisible({ timeout: 150_000 });
     await trackServerActivity(this.page).idle(1_000, 120_000);
@@ -367,14 +430,14 @@ export class SmallMiningLicensePage extends BasePage {
 
   /** Rows of the table a "إضافة" button belongs to: the nearest table before it, unless another "إضافة" is in between. */
   private rowsOf(opener: Locator): Promise<number> {
-    return opener.evaluate((el) => {
+    return opener.evaluate((el, root) => {
       const count = (t: Element) =>
         Array.from(t.querySelectorAll('tbody tr')).filter(
           (tr) => tr.getClientRects().length > 0 && tr.querySelectorAll('td').length > 1 && !/لا يوجد|لا توجد|No items/.test(tr.textContent ?? ''),
         ).length;
       const hasAdd = (e: Element) => Array.from(e.querySelectorAll('button')).some((b) => /إضافة/.test(b.textContent ?? ''));
       let node: Element | null = el;
-      while (node && !node.matches('[data-block^="MiningRequestSteps."]')) {
+      while (node && !node.matches(root)) {
         for (let s = node.previousElementSibling; s; s = s.previousElementSibling) {
           if (hasAdd(s)) return 0;
           const table = s.matches('table') ? s : s.querySelector('table');
@@ -383,7 +446,7 @@ export class SmallMiningLicensePage extends BasePage {
         node = node.parentElement;
       }
       return 0;
-    });
+    }, this.stepsRootSelector);
   }
 
   private async addTechnicalTeam(opener: Locator, d: SmallMiningLicenseData): Promise<string[]> {
@@ -398,8 +461,82 @@ export class SmallMiningLicensePage extends BasePage {
     return added;
   }
 
+  /**
+   * Inputs whose nearest field container shows "within range [min- max]": filled with min. Returns how many were fixed.
+   */
+  private async fixRangeErrors(scope: Locator): Promise<number> {
+    const ranged = await scope.locator('input:not([type=hidden]):not([type=checkbox]):not([type=radio])').evaluateAll((els) =>
+      els.map((e) => {
+        for (let n = e.parentElement, k = 0; n && k < 6; n = n.parentElement, k++) {
+          if (n.querySelectorAll('input:not([type=hidden])').length > 1) return null;
+          const text = n.textContent ?? '';
+          const m = text.match(/range\s*\[\s*([\d.]+)\s*-\s*([\d.]+)\s*\]/i);
+          if (m) return { min: m[1], max: m[2] };
+          // "مجموع الخصوم يجب ان يكون اكبر من او يساوي 100,000 ريال" (BMQ financial capability, TEST 2026-12-07)
+          const atLeast = text.match(/[اأ]كبر من\s*[اأ]و\s*[يت]ساوي\s*([\d,.]+)/);
+          if (atLeast) return { min: atLeast[1].replace(/,/g, ''), max: '∞' };
+        }
+        return null;
+      }),
+    );
+    const inputs = scope.locator('input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
+    let fixed = 0;
+    for (let i = 0; i < ranged.length; i++) {
+      const r = ranged[i];
+      if (!r) continue;
+      await inputs.nth(i).fill(r.min);
+      await inputs.nth(i).press('Tab');
+      log.info(`Range rule [${r.min}-${r.max}]: field ${i + 1} set to ${r.min}`);
+      fixed++;
+    }
+    if (fixed) await trackServerActivity(this.page).idle(800);
+    return fixed;
+  }
+
+  /**
+   * Virtual-Select multi-selects still on "اختر" (autoFill does not open them): the first option of each
+   * (BMQ "وصف أصحاب المصلحة" / "خطة إشراك أصحاب المصلحة", TEST 2026-12-07). Returns what was picked.
+   */
+  protected async fillEmptyMultiSelects(scope: Locator): Promise<string[]> {
+    const boxes = scope.locator('[role=combobox][aria-haspopup=listbox]').filter({ visible: true });
+    const picked: string[] = [];
+    for (let i = 0, n = await boxes.count(); i < n; i++) {
+      const box = new MultiSelect(boxes.nth(i));
+      if ((await box.selected()).length) continue;
+      let got = await box.select().catch(() => [] as string[]); // a list with no options yet is retried by repairPopup
+      await trackServerActivity(this.page).idle(500);
+      // The first option did not stay selected: try the next ones (only a choice that sticks counts).
+      if (!(await box.selected()).length) got = await box.selectAnyThatSticks().catch(() => [] as string[]);
+      if (got.length && (await box.selected()).length) picked.push(`multi-select: ${got.join(', ')}`);
+      await trackServerActivity(this.page).idle(500);
+    }
+    return picked;
+  }
+
+  /**
+   * After a refused popup save: values outside a stated range/minimum, and multi-selects still empty (a dependent
+   * list loads its options only after the one above it is chosen — BMQ impacts popup, TEST 2026-12-08). Returns how
+   * many fields changed (0 = nothing left to repair).
+   */
+  private async repairPopup(dialog: Locator): Promise<number> {
+    const ranged = await this.fixRangeErrors(dialog);
+    const picked = await this.fillEmptyMultiSelects(dialog).catch(() => [] as string[]);
+    if (picked.length) log.info(`Popup repair: ${picked.join(' · ')}`);
+    return ranged + picked.length;
+  }
+
+  /**
+   * Click that a feedback toast lying over the button cannot block: a normal click first, then a DOM click
+   * (BMQ step 5 headless, TEST 2026-12-08: "يجب تعبئة جميع الحقول الإلزامية…" toast covered a popup's "إضافة").
+   */
+  private async clickPastToasts(target: Locator): Promise<void> {
+    await target.scrollIntoViewIfNeeded().catch(() => undefined);
+    const clicked = await target.click({ timeout: 5_000 }).then(() => true, () => false);
+    if (!clicked) await target.dispatchEvent('click');
+  }
+
   /** Opens a "إضافة" popup, fills it, saves it. Returns the popup title. */
-  private async addRow(opener: Locator, d: SmallMiningLicenseData, extra: Record<string, string> = {}): Promise<string> {
+  protected async addRow(opener: Locator, d: SmallMiningLicenseData, extra: Record<string, string> = {}): Promise<string> {
     await opener.scrollIntoViewIfNeeded();
     await opener.click();
     const dialog = this.page.getByRole('dialog').filter({ visible: true }).last();
@@ -408,16 +545,68 @@ export class SmallMiningLicensePage extends BasePage {
     await trackServerActivity(this.page).idle(1_000);
     const title = (await dialog.innerText()).trim().split('\n')[0];
     await autoFill(dialog, { attachment: d.attachment, values: { ...d.popupValues, ...extra } });
-    const lineAdd = dialog.locator('button:not(.btn-primary)').filter({ hasText: /^\s*إضافة\s*$/ });
-    if (await lineAdd.count()) {
-      // Line-based popup: the grey "إضافة" adds the line, the primary one saves.
-      const rows = await dialog.locator('tbody tr').count();
-      await lineAdd.first().click();
-      await expect.poll(() => dialog.locator('tbody tr').count(), { message: `"${title}": the line was not added` }).toBeGreaterThan(rows);
-    }
+    await this.fillEmptyMultiSelects(dialog);
+    // "إضافة" buttons by POSITION, not colour (the icon font adds a non-Arabic glyph to the text):
+    //   - two or more: the first adds a line to the popup's table, the last saves (small mine: grey + green;
+    //     BMQ "المجتمعات المحلية المحيطة بالموقع": both green);
+    //   - one: it saves — or it adds a line and THEN a saving "إضافة" appears (BMQ equipment popup).
+    const adds = dialog.locator('button').filter({ hasText: /^[^؀-ۿ]*إضافة[^؀-ۿ]*$/ }).filter({ visible: true });
     const toasts = await this.feedback.count();
-    await dialog.getByRole('button', { name: 'إضافة', exact: true }).last().click();
-    if (!(await dialog.waitFor({ state: 'hidden', timeout: 15_000 }).then(() => true, () => false))) {
+    const rowsBefore = await dialog.locator('tbody tr').count();
+    const lineAdded = () =>
+      expect
+        .poll(() => dialog.locator('tbody tr').count(), { timeout: 15_000 })
+        .toBeGreaterThan(rowsBefore)
+        .then(() => true, () => false);
+    const fail = async (fallback: string): Promise<never> => {
+      const errors = [...(await inlineErrors(dialog)), ...(await this.feedback.textsSince(toasts))];
+      throw new WizardValidationError(`popup "${title}"`, errors.length ? errors : [fallback]);
+    };
+    if ((await adds.count()) >= 2) {
+      await this.clickPastToasts(adds.first());
+      let ok = await lineAdded();
+      // A value outside the app's per-option range ("Please enter a number within range [180000- 500000]" for the
+      // BMQ equipment value, TEST 2026-12-07): put the range's minimum in that field and add the line again.
+      if (!ok && (await this.repairPopup(dialog))) {
+        await this.clickPastToasts(adds.first());
+        ok = await lineAdded();
+      }
+      if (!ok) await fail('the line was not added');
+    } else {
+      await this.clickPastToasts(adds.first());
+      // Either the popup closes (it was the save button) or a line appears and a saving "إضافة" with it.
+      await expect
+        .poll(async () => !(await dialog.isVisible()) || (await adds.count()) >= 2 || (await dialog.locator('tbody tr').count()) > rowsBefore, { timeout: 15_000 })
+        .toBe(true)
+        .catch(() => undefined);
+      if (!(await dialog.isVisible())) {
+        await trackServerActivity(this.page).idle(800);
+        return title;
+      }
+      if ((await adds.count()) < 2) {
+        for (let round = 0; round < 3 && (await adds.count()) < 2 && (await dialog.isVisible()) && (await this.repairPopup(dialog)); round++) {
+          await this.clickPastToasts(adds.first());
+          await expect
+            .poll(async () => !(await dialog.isVisible()) || (await adds.count()) >= 2, { timeout: 15_000 })
+            .toBe(true)
+            .catch(() => undefined);
+        }
+        if (!(await dialog.isVisible())) {
+          await trackServerActivity(this.page).idle(800);
+          return title;
+        }
+        if ((await adds.count()) < 2) await fail('the popup stayed open after "إضافة"');
+      }
+    }
+    const save = adds.last();
+    await this.clickPastToasts(save);
+    let closed = await dialog.waitFor({ state: 'hidden', timeout: 15_000 }).then(() => true, () => false);
+    // Fixing one minimum can reveal the next rule: up to 3 rounds.
+    for (let round = 0; !closed && round < 3 && (await this.repairPopup(dialog)); round++) {
+      await this.clickPastToasts(save);
+      closed = await dialog.waitFor({ state: 'hidden', timeout: 15_000 }).then(() => true, () => false);
+    }
+    if (!closed) {
       const errors = [...(await inlineErrors(dialog)), ...(await this.feedback.textsSince(toasts))];
       throw new WizardValidationError(`popup "${title}"`, errors.length ? errors : ['the popup stayed open after "إضافة"']);
     }
@@ -432,12 +621,15 @@ export class SmallMiningLicensePage extends BasePage {
    * from the success dialog, then leaves it.
    */
   async submit(): Promise<SmallMiningSubmission> {
-    const step = this.stepBlock('Payment');
+    const step = this.stepBlock(this.submitBlock);
     await expect(step).toBeVisible({ timeout: 150_000 });
     const text = (await step.innerText()).replace(/\s+/g, ' ');
     const fee = text.match(/(رسوم[^\d]{0,40}?)\s*([\d,]+)/);
-    const box = step.locator('input[type=checkbox]');
-    if (!(await box.isChecked())) await box.check({ force: true });
+    // One acknowledgement (الدفع) or a list of terms with "تطبيق على الكل" (BMQ الشروط والأحكام).
+    const applyAll = step.getByRole('button', { name: 'تطبيق على الكل', exact: true });
+    if (await applyAll.isVisible().catch(() => false)) await applyAll.click();
+    const unticked = step.locator('input[type=checkbox]:not(:checked)');
+    for (let n = await unticked.count(); n > 0; n--) await unticked.first().check({ force: true });
     const submit = this.wizard.submitButton;
     await expect(submit).toBeEnabled({ timeout: 30_000 });
     const toasts = await this.feedback.count();
@@ -455,7 +647,7 @@ export class SmallMiningLicensePage extends BasePage {
     const message = (await success.innerText()).replace(/\s+/g, ' ');
     const requestNumber = message.match(/رقم الطلب\s*#\s*(\d+)/)?.[1] ?? '';
     const billId = message.match(/سداد\s*#\s*(\d{6,})/)?.[1] ?? '';
-    if (!billId) throw new Error(`No SADAD bill in the success dialog: "${message}"`);
+    if (!billId && this.billRequiredOnSubmit) throw new Error(`No SADAD bill in the success dialog: "${message}"`);
     log.info(`Submitted — ${message.slice(0, 160)}`);
     const back = success.getByText('العودة إلى الصفحة الرئيسية');
     if (await back.isVisible().catch(() => false)) {

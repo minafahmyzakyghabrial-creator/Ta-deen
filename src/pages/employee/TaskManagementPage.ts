@@ -63,9 +63,17 @@ export class TaskManagementPage extends BasePage {
     await this.open();
     if (!(await this.searchInput.isVisible())) await this.page.getByText(/^البحث\(\d+\)/).first().click();
     await this.searchInput.fill(requestNumber);
-    await this.clickAndWaitForServer(this.page.getByRole('button', { name: 'البحث', exact: true }).filter({ visible: true }).first(), {
-      action: 'License_Task_List/DataActionGetData',
-    });
+    // TEST sometimes drops the search ("The connection has timed out" toast, no response; seen 2026-12-03 on 78429) — retry.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.clickAndWaitForServer(this.page.getByRole('button', { name: 'البحث', exact: true }).filter({ visible: true }).first(), {
+          action: 'License_Task_List/DataActionGetData',
+        });
+        break;
+      } catch (e) {
+        if (attempt >= 3 || !(e instanceof Error) || !/Timeout/i.test(e.message)) throw e;
+      }
+    }
     const rows = this.rows(requestNumber);
     const tasks: EmployeeTask[] = [];
     for (let i = 0; i < (await rows.count()); i++) tasks.push(await this.read(rows.nth(i), requestNumber));

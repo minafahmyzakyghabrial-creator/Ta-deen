@@ -41,9 +41,15 @@ export class EnvironmentalPermitPage extends BasePage {
   async submit(attachment: string, permitNumber = `EP${Date.now().toString().slice(-8)}`): Promise<string> {
     const submit = this.page.getByRole('button', { name: 'إرسال', exact: true });
     await this.textFields.first().fill(permitNumber);
-    const inquired = this.page.waitForResponse((r) => r.url().includes('/ActionInquire_Environmental_Permit_BL'), { timeout: 120_000 });
+    // Public projects: ActionInquire_Environmental_Permit_BL. BMQ (TEST 2026-12-08, request 78580) answers through
+    // another action and toasts "رقم التصريح البيئي المُدخل غير صالح" — any Inquire…Environmental action counts, and
+    // without a recognised response the details form appearing means "not found".
+    const inquired = this.page
+      .waitForResponse((r) => /Inquire[^/]*Environmental|Environmental[^/]*Inquire/i.test(r.url()), { timeout: 60_000 })
+      .then(async (r) => (await r.json().catch(() => undefined))?.data?.Out_Result?.Is_Success === true)
+      .catch(() => false);
     await this.page.getByRole('button', { name: 'استعلام', exact: true }).click();
-    const found = (await (await inquired).json())?.data?.Out_Result?.Is_Success === true;
+    const found = await inquired;
     await trackServerActivity(this.page).idle();
 
     if (!found) {

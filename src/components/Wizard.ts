@@ -46,7 +46,8 @@ export class Wizard {
   }
 
   get submitButton(): Locator {
-    return this.page.locator('button[id$="-Submit"]');
+    // Some wizards' "إرسال" has no "-Submit" id (public projects; BMQ not verified).
+    return this.page.locator('button[id$="-Submit"]').or(this.page.getByRole('button', { name: 'إرسال', exact: true })).first();
   }
 
   async stepNames(): Promise<string[]> {

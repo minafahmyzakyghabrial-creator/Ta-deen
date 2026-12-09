@@ -29,7 +29,10 @@ const PENDING_REQUESTS_MESSAGE = /لا يمكنك نقل الرخصة أثناء
 
 export interface TransfereeCompany {
   readonly name: string;
+  /** CR echoed on the company card; empty when the card does not show it (TEST, 2026-12-03). */
   readonly crNumber: string;
+  /** "الرقم الموحد" (unified number, 700…) shown instead of the CR. */
+  readonly unifiedNumber: string;
 }
 
 /**
@@ -149,9 +152,12 @@ export class TransferRequestPage extends BasePage {
     // The resolved company block is the one that follows the CR input (the first block is the transferor's own company).
     const text = (await this.form.innerText()).replace(/\s+/g, ' ');
     const after = text.slice(text.indexOf('استعلام'));
-    const name = after.match(/الإسم (.+?) السجل التجاري/)?.[1]?.trim() ?? '';
-    const cr = after.match(/السجل التجاري (\d+)/)?.[1] ?? '';
-    return { name, crNumber: cr };
+    // TEST (2026-12-03) no longer echoes the CR: the card shows الإسم, الرقم الموحد (700…), الرقم الوطني/رقم الاقامة,
+    // نوع السجل التجاري and تاريخ إنتهاء السجل التجاري (a date — must not be read as the CR).
+    const name = after.match(/الإسم (.+?) (?:الرقم الموحد|رقم السجل التجاري|السجل التجاري|نوع السجل التجاري|الرقم الوطني)/)?.[1]?.trim() ?? '';
+    const cr = after.match(/(?:رقم )?السجل التجاري (\d{10})(?![\d-])/)?.[1] ?? '';
+    const unifiedNumber = after.match(/الرقم الموحد (\d{10})(?![\d-])/)?.[1] ?? '';
+    return { name, crNumber: cr, unifiedNumber };
   }
 
   /** Uploads into an attachment row by its name (e.g. "اتفاقية التحويل"), unless already filled. */

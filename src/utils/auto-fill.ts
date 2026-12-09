@@ -37,6 +37,18 @@ export interface AutoFillOptions {
 
 const NUMBER_LIKE = /year|duration|experience|life|period|rate|quantity|number|capacity|count|cost|value|amount|ratio|percent|total|price|revenue|investment|expense|npv|irr|ebitda|payback|cashflow|contingenc|capital|ore|_mr|_or|area|age|salary|jobs|budget|hours|equity|asset|liabilit|profit|debt|balance/i;
 
+/**
+ * Closes an information popup that a choice opened (BMQ "ضمان مالي كلي" after its radio, TEST 2026-12-07): a visible
+ * dialog whose only way on is "حسنا"/"حسناً"/"موافق". It covers the rest of the step until closed.
+ */
+async function dismissNotices(scope: Locator): Promise<void> {
+  const page = scope.page();
+  const ok = page.getByRole('dialog').filter({ visible: true }).getByRole('button', { name: /^\s*(حسنا|حسناً|موافق)\s*$/ });
+  if (!(await ok.first().waitFor({ state: 'visible', timeout: 1_500 }).then(() => true, () => false))) return;
+  await ok.first().click();
+  await ok.first().waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+}
+
 export async function autoFill(scope: Locator, o: AutoFillOptions = {}): Promise<string[]> {
   const page = scope.page();
   const filled: string[] = [];
@@ -71,7 +83,7 @@ export async function autoFill(scope: Locator, o: AutoFillOptions = {}): Promise
       if (!(await select.isEnabled().catch(() => false))) continue;
       const state = await select.evaluate((el: HTMLSelectElement) => ({
         id: el.id,
-        placeholder: el.selectedIndex <= 0 && (el.value === '' || /اختر|إختر|الرجاء|برجاء|select/i.test(el.selectedOptions[0]?.text ?? '')),
+        placeholder: el.selectedIndex <= 0 && (el.value === '' || /اختر|إختر|الرجاء|برجاء|حدد|select/i.test(el.selectedOptions[0]?.text ?? '')),
         options: el.options.length,
       }));
       if (!state.placeholder || state.options < 2) continue;
@@ -98,6 +110,7 @@ export async function autoFill(scope: Locator, o: AutoFillOptions = {}): Promise
       if (await label.count()) await label.first().click();
       else await first.check({ force: true });
       await activity.idle();
+      await dismissNotices(scope);
       filled.push(`radio ${name}=${(await label.first().innerText().catch(() => '1')).trim()}`);
     }
 
@@ -110,6 +123,7 @@ export async function autoFill(scope: Locator, o: AutoFillOptions = {}): Promise
         const visible = (await box.isVisible().catch(() => false)) || (await scope.locator(`label[for="${id}"]`).isVisible().catch(() => false));
         if (!visible) continue;
         const activity = trackServerActivity(page);
+        await dismissNotices(scope);
         await box.check({ force: true }).catch(async () => scope.locator(`label[for="${id}"]`).first().click());
         await activity.idle();
         filled.push(`checkbox ${id.replace(/^.*-/, '')}`);

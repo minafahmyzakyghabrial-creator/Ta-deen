@@ -256,8 +256,11 @@ export class ExplorationTransferWorkflow {
     if (s.subsidiary) await form.setSubsidiary(true);
     if (s.equipmentOnSite) await form.setEquipmentOnSite(true);
     const company = await form.inquireTransferee(s.transfereeCR);
-    expect(company.crNumber, 'Transferee resolved by "استعلام" has the configured CR').toBe(s.transfereeCR);
-    log.transferor.info(`Transferee resolved: ${company.name} (CR ${maskCR(company.crNumber)})`);
+    expect(company.name, 'Transferee company resolved by "استعلام"').not.toBe('');
+    // The card may echo the CR (older builds) or only the unified number "الرقم الموحد" (TEST, 2026-12-03).
+    if (company.crNumber) expect(company.crNumber, 'Transferee resolved by "استعلام" has the configured CR').toBe(s.transfereeCR);
+    else expect(company.unifiedNumber, 'Transferee card shows the CR or the unified number "الرقم الموحد"').toMatch(/^\d{10}$/);
+    log.transferor.info(`Transferee resolved: ${company.name} (CR ${maskCR(s.transfereeCR)}, unified ${company.unifiedNumber || '—'})`);
     await form.upload('اتفاقية التحويل', this.data.attachment);
     await form.upload('إقرار القبول', this.data.attachment);
     if (s.equipmentOnSite) await form.upload('اتفاقية مبايعة المعدات/الآلات', this.data.attachment);

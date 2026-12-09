@@ -106,8 +106,8 @@ export interface ExplorationTransferData {
 }
 
 const SCENARIO_DEFAULTS: Omit<TransferScenario, 'licenseNumber' | 'transfereeCR'> = {
-  transferor: 'investor3',
-  transferee: 'investor2',
+  transferor: 'investor2',
+  transferee: 'investor3',
   employee: 'employee1',
   equipmentOnSite: false,
   subsidiary: false,
