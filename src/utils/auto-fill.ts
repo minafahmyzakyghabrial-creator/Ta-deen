@@ -124,7 +124,14 @@ export async function autoFill(scope: Locator, o: AutoFillOptions = {}): Promise
         if (!visible) continue;
         const activity = trackServerActivity(page);
         await dismissNotices(scope);
-        await box.check({ force: true }).catch(async () => scope.locator(`label[for="${id}"]`).first().click());
+        // Centre it first: a box at the bottom edge sits behind the sticky "التالي" footer and a forced click hits the footer.
+        await box.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => undefined);
+        await box.check({ force: true }).catch(async () => {
+          const label = scope.locator(`label[for="${id}"]`);
+          if (await label.count()) await label.first().click({ timeout: 5_000 }).catch(() => undefined);
+          // No label[for] (e.g. BMQ step 6 "الطاقة المتجددة" on UAT) → click the input in the DOM.
+          if (!(await box.isChecked().catch(() => true))) await box.evaluate((el) => (el as HTMLInputElement).click());
+        });
         await activity.idle();
         filled.push(`checkbox ${id.replace(/^.*-/, '')}`);
       }

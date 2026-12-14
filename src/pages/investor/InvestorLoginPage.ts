@@ -22,4 +22,16 @@ export class InvestorLoginPage extends LoginPage {
   constructor(page: Page) {
     super(page, 'investor');
   }
+
+  /**
+   * UAT (2026-12-14): /MiningPortal/Login opens on "تسجيل جديد" (Nafath registration: فرد/شركة + رقم الهوية); the
+   * username/password form is behind "لديك حساب مسبق؟ تسجيل الدخول". Click it when that screen shows instead of the form.
+   */
+  protected override async revealForm(timeout: number): Promise<void> {
+    const signInLink = this.page.locator('span', { hasText: /^\s*تسجيل الدخول\s*$/ }).filter({ visible: true }).first();
+    await this.usernameInput.or(signInLink).first().waitFor({ timeout }).catch(() => undefined);
+    if ((await this.usernameInput.count()) > 0 || !(await signInLink.isVisible().catch(() => false))) return;
+    await signInLink.click();
+    await this.usernameInput.waitFor({ timeout: 30_000 }).catch(() => undefined);
+  }
 }

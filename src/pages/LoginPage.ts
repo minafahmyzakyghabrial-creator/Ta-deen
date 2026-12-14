@@ -52,6 +52,7 @@ export abstract class LoginPage extends BasePage {
     const timeout = readNumber('LOGIN_LOAD_TIMEOUT_MS', 120_000);
     for (let attempt = 1; attempt <= 2; attempt++) {
       await this.page.goto(this.urls.loginUrl);
+      await this.revealForm(timeout);
       const rendered = await this.usernameInput
         .or(this.page.getByRole('button', { name: 'RELOAD' }))
         .first()
@@ -61,6 +62,9 @@ export abstract class LoginPage extends BasePage {
     }
     await this.expectLoaded();
   }
+
+  /** Hook for screens that open on something other than the login form (see InvestorLoginPage). */
+  protected async revealForm(_timeout: number): Promise<void> {}
 
   /**
    * The login form is rendered (OutSystems renders it client-side after the JS loads).

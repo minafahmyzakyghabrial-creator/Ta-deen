@@ -39,10 +39,10 @@ import { splitRules, WizardValidationError } from '@utils/validation';
  *   npx playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium --workers=3
  */
 const RUN: { env: EnvName; licenses: number; request: string; investor: UserKey; employee: UserKey; stopAt?: RegExp } = {
-  env: 'test',
+  env: 'uat',
   licenses: 1,
   request: '',
-  investor: 'investor2',
+  investor: 'investor1',
   employee: 'employee1',
  // stopAt: /خطة العمل و الانفاق/,
 };
@@ -63,11 +63,11 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
-  category: 'أ',
+  category: 'ج',
   /** مدة الرخصة (سنوياً): '1' … '5' */
-  durationYears: '5',
+  durationYears: '1',
   /** المعادن: one or more, e.g. ['ذهب'] or ['ذهب', 'نحاس'] — the list depends on the category */
-  minerals: ['كسر رخام'],
+  minerals: ['الرمل والحصى'],
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };
