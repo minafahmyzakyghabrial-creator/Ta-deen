@@ -24,12 +24,12 @@ export interface NotificationResult {
  * serviceProviderID replaced.
  *
  * Configured in .env:
- *   PAYMENT_UTILITY_ENVS=test,uat          environments allowed to use the utility (default: test,uat; never prod)
+ *   PAYMENT_UTILITY_ENVS=test,refactor,uat          environments allowed to use the utility (default: test,refactor,uat; never prod)
  *   <ENV>_PAYMENT_SERVICE_PROVIDER_ID=…    provider id per environment, e.g. UAT_PAYMENT_SERVICE_PROVIDER_ID
  *   PAYMENT_SERVICE_PROVIDER_ID=…          fallback for every environment
  * Without any of them the template's own value is sent (verified on TEST and UAT).
  */
-const DEFAULT_ENVS: readonly EnvName[] = ['test', 'uat'];
+const DEFAULT_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 export class PaymentNotificationPage {
   constructor(private readonly page: Page) {}

@@ -57,6 +57,16 @@ const ENVIRONMENTS = {
     actionTimeout: 45_000,
     navigationTimeout: 150_000,
   },
+  // Refactor: own URLs and REFACTOR_* variables (same user accounts as TEST). Limits copied from TEST until measured.
+  refactor: {
+    name: 'refactor',
+    displayName: 'Refactor',
+    isProduction: false,
+    retries: 1,
+    expectTimeout: 40_000,
+    actionTimeout: 45_000,
+    navigationTimeout: 150_000,
+  },
   uat: {
     name: 'uat',
     displayName: 'User Acceptance Testing',

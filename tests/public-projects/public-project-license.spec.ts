@@ -26,7 +26,7 @@ const RUN: { env: EnvName; request: string; investor: UserKey; employee: UserKey
 };
 
 /** Environments where submitting real requests is allowed. */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 if (RUN.env === 'prod') throw new Error('public-project-license.spec.ts must never run on PROD.');
 process.env.TEST_ENV = RUN.env;

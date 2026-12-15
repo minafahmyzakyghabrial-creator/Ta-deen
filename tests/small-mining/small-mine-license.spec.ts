@@ -51,7 +51,7 @@ const RUN: {
 };
 
 /** Environments where creating, paying and completing new requests is allowed. */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 /** Times to place the location again when Next still asks for the map confirmation. */
 const LOCATION_SAVE_RETRIES = 3;

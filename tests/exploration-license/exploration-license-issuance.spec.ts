@@ -32,7 +32,7 @@ test.use({ investorUser: USERS.investor, employeeUser: USERS.employee });
  */
 test('Exploration License Issuance @e2e', async ({ investor, employee }, testInfo) => {
   test.setTimeout(45 * 60_000);
-  test.skip(getEnvName() !== 'test', 'Exploration License Issuance (payment utility) is authorised on TEST only.');
+  test.skip(!['test', 'refactor'].includes(getEnvName()), 'Exploration License Issuance (payment utility) is authorised on TEST and REFACTOR only.');
   const requestNumber = getRequestNumber(REQUEST_NUMBER);
   const workflow = new ApprovalWorkflow(investor, employee, requestNumber);
 

@@ -43,7 +43,7 @@ export const RUN: {
   bugsDir: process.env.BUGS_DIR ?? 'follow up bugs',
 };
 
-export const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+export const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 if (RUN.env === 'prod' || !AUTHORISED_ENVS.includes(RUN.env)) throw new Error(`expired-license-followup must not run on ${RUN.env}.`);
 process.env.TEST_ENV = RUN.env;
 

@@ -6,7 +6,7 @@ import { EmployeePortal } from '@pages/employee/EmployeePortal';
 import { InvestorPortal } from '@pages/investor/InvestorPortal';
 
 /** Environments where creating, paying and completing transfers is allowed (never PROD). */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 /**
  * Exploration License Transfer (تحويل رخصة الكشف) — three positive end-to-end scenarios.

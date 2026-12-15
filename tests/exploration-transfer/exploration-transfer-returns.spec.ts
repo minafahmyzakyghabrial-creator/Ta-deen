@@ -6,7 +6,7 @@ import { EmployeePortal } from '@pages/employee/EmployeePortal';
 import { InvestorPortal } from '@pages/investor/InvestorPortal';
 
 /** Environments where creating, paying and completing transfers is allowed (never PROD). */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 /**
  * E2E-004 Exploration License Transfer — RETURN CHAIN: every return route of the service documentation that still

@@ -39,16 +39,16 @@ import { splitRules, WizardValidationError } from '@utils/validation';
  *   npx playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium --workers=3
  */
 const RUN: { env: EnvName; licenses: number; request: string; investor: UserKey; employee: UserKey; stopAt?: RegExp } = {
-  env: 'uat',
+  env: 'refactor',
   licenses: 1,
   request: '',
-  investor: 'investor1',
+  investor: 'investor2',
   employee: 'employee1',
  // stopAt: /خطة العمل و الانفاق/,
 };
 
 /** Environments where creating and completing new requests is allowed. */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 if (RUN.env === 'prod') throw new Error('new-exploration-license.spec.ts must never run on PROD.');
 process.env.TEST_ENV = RUN.env;
@@ -63,11 +63,11 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
-  category: 'ج',
+  category: 'أ',
   /** مدة الرخصة (سنوياً): '1' … '5' */
   durationYears: '1',
   /** المعادن: one or more, e.g. ['ذهب'] or ['ذهب', 'نحاس'] — the list depends on the category */
-  minerals: ['الرمل والحصى'],
+  minerals: ['كسر رخام'],
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };

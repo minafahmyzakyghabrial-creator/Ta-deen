@@ -20,7 +20,7 @@ const RUN: { env: EnvName; investor: UserKey; licence: string; extendByMonths: n
 const SERVICE = 'تمديد رخصة مواد بناء للمشاريع العامة خارج نطاق المشروع';
 
 /** Environments where submitting real requests is allowed. */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 if (RUN.env === 'prod') throw new Error('public-project-extension.spec.ts must never run on PROD.');
 process.env.TEST_ENV = RUN.env;

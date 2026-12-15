@@ -31,7 +31,7 @@ npm run test:list
 
 | Command | What it does |
 |---|---|
-| `npm run test:dev` / `test:sit` / `test:test` / `test:uat` | Run all tests against that environment |
+| `npm run test:dev` / `test:sit` / `test:test` / `test:refactor` / `test:uat` | Run all tests against that environment |
 | `npm run test:prod` | Run only `@prod-safe` tests. Also requires `ALLOW_PROD_RUN=true` |
 | `npm run test:uat:smoke` | Run only `@smoke` tests on UAT (also `test:sit:smoke`, `test:dev:smoke`) |
 | `npm run test:uat:e2e` | Run only `@e2e` tests on UAT |
@@ -66,7 +66,7 @@ taadeen-automation/
 ├── .env.example                # template of every variable (copy to .env, which is git-ignored)
 ├── src/
 │   ├── config/                 # ── single source of truth for configuration
-│   │   ├── environments.ts     #    dev / sit / uat / prod settings (non-secret)
+│   │   ├── environments.ts     #    dev / sit / test / refactor / uat / prod settings (non-secret)
 │   │   ├── portals.ts          #    investor / employee portals + their auth strategy
 │   │   ├── users.ts            #    user registry (investor1, employee1, ...)
 │   │   ├── env.ts              #    .env loading + validation with clear errors
@@ -102,7 +102,7 @@ Generated folders (all git-ignored): `.auth/`, `test-results/`, `reports/`, `all
 
 ### 4.1 Environments
 
-The npm script sets `TEST_ENV` (`dev | sit | test | uat | prod`). The framework then reads only that environment's variables:
+The npm script sets `TEST_ENV` (`dev | sit | test | refactor | uat | prod`). The framework then reads only that environment's variables:
 
 ```
 <ENV>_<PORTAL>_URL         e.g. UAT_INVESTOR_URL, UAT_EMPLOYEE_URL
@@ -326,7 +326,7 @@ Attachments accept `.jpg .jpeg .png .pdf .xlsx .xls`. The fixture is `test-data/
 ### Behaviour to be aware of
 
 - **Every Next saves the step on the server.** Steps 1–2 are re-saved unchanged.
-- Declarations, obligations and terms are legal attestations. Ticking them is authorized **for the TEST environment only**.
+- Declarations, obligations and terms are legal attestations. Ticking them is authorized **for the TEST and REFACTOR environments only**.
 - A cold load of the `Licenses_Explorations` module takes about 13 s, so the first render gets a 60 s budget.
 - Opening `/MiningPortal/Requests` directly shows 0 results, so the list is opened from the side menu.
 
