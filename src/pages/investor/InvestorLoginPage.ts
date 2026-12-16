@@ -29,7 +29,8 @@ export class InvestorLoginPage extends LoginPage {
    */
   protected override async revealForm(timeout: number): Promise<void> {
     const signInLink = this.page.locator('span', { hasText: /^\s*تسجيل الدخول\s*$/ }).filter({ visible: true }).first();
-    await this.usernameInput.or(signInLink).first().waitFor({ timeout }).catch(() => undefined);
+    // The error page ("RELOAD") ends the wait too, so LoginPage.open can retry instead of waiting the full timeout.
+    await this.usernameInput.or(signInLink).or(this.reloadButton).first().waitFor({ timeout }).catch(() => undefined);
     if ((await this.usernameInput.count()) > 0 || !(await signInLink.isVisible().catch(() => false))) return;
     await signInLink.click();
     await this.usernameInput.waitFor({ timeout: 30_000 }).catch(() => undefined);

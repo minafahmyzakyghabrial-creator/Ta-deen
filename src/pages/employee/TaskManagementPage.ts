@@ -1,6 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { RowActionMenu } from '@components/RowActionMenu';
 import { BasePage } from '../BasePage';
+import { readNumber } from '@config/index';
 import { TaskResponsePage } from './TaskResponsePage';
 
 export interface EmployeeTask {
@@ -40,16 +41,49 @@ export class TaskManagementPage extends BasePage {
     return this.page.getByPlaceholder('رقم الطلب', { exact: true }).first();
   }
 
+  /**
+   * REFACTOR (2026-12-16): the task list fell to OutSystems' error page ("_error.html", "RELOAD") — once as a
+   * net::ERR_ABORTED navigation (/MiningInternal/_error.html), once AFTER the page had opened
+   * (/SharedServices_TaskManagement/_error.html). So the whole load (navigation + table) is retried
+   * TASK_PAGE_ATTEMPTS times (default 5) after a growing pause (15 s, 30 s…): the page's RELOAD when it shows,
+   * otherwise the task-list URL again.
+   */
   async open(): Promise<void> {
-    if (!/\/TaskManagement(\?|$)/.test(this.page.url())) {
-      // TEST shows "إدارة المهام" in the side menu; on UAT (2026-10-27) it is hidden inside a collapsed
-      // group, so open the page by its URL when the entry is not visible.
-      const menuEntry = this.page.getByText('إدارة المهام', { exact: true }).filter({ visible: true }).first();
-      if (await menuEntry.isVisible()) await menuEntry.click();
-      else await this.page.goto(new URL('/SharedServices_TaskManagement/TaskManagement', this.page.url()).toString());
-      await this.page.waitForURL(/\/TaskManagement(\?|$)/, { timeout: 150_000 });
+    if (/\/TaskManagement(\?|$)/.test(this.page.url()) && (await this.table.count()) > 0) return;
+    const attempts = readNumber('TASK_PAGE_ATTEMPTS', 5);
+    const reload = this.page.getByRole('button', { name: 'RELOAD' }).or(this.page.getByText('RELOAD', { exact: true })).first();
+    for (let attempt = 1; ; attempt++) {
+      let failure: string | undefined;
+      try {
+        if (!/\/TaskManagement(\?|$)/.test(this.page.url())) {
+          // TEST shows "إدارة المهام" in the side menu; on UAT (2026-10-27) it is hidden inside a collapsed
+          // group, so open the page by its URL when the entry is not visible.
+          const menuEntry = this.page.getByText('إدارة المهام', { exact: true }).filter({ visible: true }).first();
+          if (attempt === 1 && (await menuEntry.isVisible())) await menuEntry.click();
+          else await this.page.goto(this.taskListUrl);
+          await this.page.waitForURL(/\/TaskManagement(\?|$)|_error\.html/, { timeout: 150_000 });
+        }
+        await this.table.or(reload).first().waitFor({ state: 'attached', timeout: 150_000 });
+        if ((await this.table.count()) > 0 && !/_error\.html/.test(this.page.url())) return;
+        failure = `the app showed its error page (${this.page.url()})`;
+      } catch (e) {
+        failure = (e as Error).message.split('\n')[0];
+      }
+      if (attempt >= attempts) throw new Error(`Task list did not open after ${attempts} attempts — ${failure}`);
+      const pause = 15_000 * attempt;
+      console.warn(`[Employee] Task list did not open (${failure}) — retrying in ${pause / 1000}s, attempt ${attempt + 1}/${attempts}`);
+      await this.page.waitForTimeout(pause);
+      if (await reload.isVisible().catch(() => false)) {
+        await reload.click().catch(() => undefined);
+        await this.page.waitForLoadState('load').catch(() => undefined);
+      } else {
+        await this.page.goto(this.taskListUrl).catch(() => undefined);
+      }
     }
-    await expect(this.table).toBeAttached({ timeout: 150_000 });
+  }
+
+  private get taskListUrl(): string {
+    return new URL('/SharedServices_TaskManagement/TaskManagement', this.page.url()).toString();
   }
 
   rows(requestNumber: string): Locator {

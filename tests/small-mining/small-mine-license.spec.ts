@@ -40,12 +40,12 @@ const RUN: {
   employee: UserKey;
   stopAt?: RegExp;
 } = {
-  env: 'uat',
+  env: 'refactor',
   licenses: 1,
-  explorationLicences: ['20260303749'],
-  request: '',
+  explorationLicences: [''],
+  request: '78761',
   bill: '',
-  investor: 'investor1',
+  investor: 'investor2',
   employee: 'employee1',
   //stopAt: /الامتثال الفني/,
 };

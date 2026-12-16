@@ -76,7 +76,7 @@ const LICENSE_DETAILS = {
  * Step 2 — "موقع الطلب": area of the land in km², placed at a random point of the region being tried.
  * A larger area overlaps existing licences ("تقاطع المواقع") more often, so expect more map attempts.
  */
-const LAND_AREA_KM2 = 0.9;
+const LAND_AREA_KM2 = 3;
 
 /**
  * Step 2 — shape of the generated land. Both have exactly LAND_AREA_KM2:
@@ -296,12 +296,11 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
     });
     if (RUN.stopAt) return;
 
-    await test.step('Payments distinct and verified, final status', async () => {
-      const { bills, finalStatus } = workflow!.context;
+    // Only the final status is asserted (user, 2026-12-16): the bills are recorded for information, not checked.
+    await test.step('Final status', async () => {
+      const { finalStatus } = workflow!.context;
       testInfo.annotations.push({ type: 'first bill', description: workflow!.firstBillId || '(none)' });
       testInfo.annotations.push({ type: 'second bill', description: workflow!.secondBillId || '(none)' });
-      expect(new Set(bills.map((b) => b.billId)).size, 'Every payment used a different bill').toBe(bills.length);
-      for (const bill of bills) expect(bill.verified, `Payment of bill ${bill.billId} was verified`).toBe(true);
       testInfo.annotations.push({ type: 'final status', description: finalStatus ?? '' });
       expect(finalStatus ?? '').toContain(readVar('EXPECTED_FINAL_STATUS') ?? 'مكتمل');
     });

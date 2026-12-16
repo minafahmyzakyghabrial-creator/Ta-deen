@@ -44,10 +44,10 @@ const RUN: {
   employee: UserKey;
   stopAt?: RegExp;
 } = {
-  env: 'test',
+  env: 'refactor',
   licenses: 1,
-  explorationLicences: [''],
-  request: '78587',
+  explorationLicences: ['20260311555'],
+  request: '',
   bill: '',
   investor: 'investor2',
   employee: 'employee1',

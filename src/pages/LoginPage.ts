@@ -50,17 +50,35 @@ export abstract class LoginPage extends BasePage {
    */
   async open(): Promise<void> {
     const timeout = readNumber('LOGIN_LOAD_TIMEOUT_MS', 120_000);
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      await this.page.goto(this.urls.loginUrl);
+    const attempts = readNumber('LOGIN_LOAD_ATTEMPTS', 5);
+    await this.page.goto(this.urls.loginUrl);
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      // REFACTOR (2026-12-16): the login screen itself answered with OutSystems' error page ("There was an error
+      // processing your request" + "RELOAD"). It is recognised at once (not after the full form timeout), and the
+      // page's own RELOAD is clicked after a growing pause, alternating with reopening the login URL.
       await this.revealForm(timeout);
       const rendered = await this.usernameInput
-        .or(this.page.getByRole('button', { name: 'RELOAD' }))
+        .or(this.reloadButton)
         .first()
         .waitFor({ timeout })
         .then(async () => (await this.usernameInput.count()) > 0, () => false);
-      if (rendered || attempt === 2) break;
+      if (rendered || attempt === attempts) break;
+      const pause = 10_000 * attempt;
+      console.warn(`[Login] Login screen did not load (${this.page.url()}) — retrying in ${pause / 1000}s, attempt ${attempt + 1}/${attempts}`);
+      await this.page.waitForTimeout(pause);
+      if (attempt % 2 === 1 && (await this.reloadButton.isVisible().catch(() => false))) {
+        await this.reloadButton.click().catch(() => undefined);
+        await this.page.waitForLoadState('domcontentloaded').catch(() => undefined);
+      } else {
+        await this.page.goto(this.urls.loginUrl);
+      }
     }
     await this.expectLoaded();
+  }
+
+  /** OutSystems' error page ("_error.html": "There was an error processing your request" + "RELOAD"). */
+  protected get reloadButton(): Locator {
+    return this.page.getByRole('button', { name: 'RELOAD' }).or(this.page.getByText('RELOAD', { exact: true })).first();
   }
 
   /** Hook for screens that open on something other than the login form (see InvestorLoginPage). */

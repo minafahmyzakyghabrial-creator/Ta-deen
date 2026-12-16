@@ -45,15 +45,23 @@ export const test = base.extend<Options & Fixtures>({
     await manager.dispose();
   },
 
-  investor: async ({ sessions, investorUser }, use) => {
-    const session = await sessions.as(investorUser);
-    await use(new InvestorPortal(session.page));
-  },
+  // Logins get their own budget (not the 120 s test default): a slow or erroring login screen is retried
+  // several times by LoginPage.open (REFACTOR 2026-12-16), which can take longer than 2 minutes.
+  investor: [
+    async ({ sessions, investorUser }, use) => {
+      const session = await sessions.as(investorUser);
+      await use(new InvestorPortal(session.page));
+    },
+    { timeout: 15 * 60_000 },
+  ],
 
-  employee: async ({ sessions, employeeUser }, use) => {
-    const session = await sessions.as(employeeUser);
-    await use(new EmployeePortal(session.page));
-  },
+  employee: [
+    async ({ sessions, employeeUser }, use) => {
+      const session = await sessions.as(employeeUser);
+      await use(new EmployeePortal(session.page));
+    },
+    { timeout: 15 * 60_000 },
+  ],
 });
 
 export { expect };

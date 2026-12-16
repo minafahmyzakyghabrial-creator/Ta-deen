@@ -141,8 +141,16 @@ export class ApprovalWorkflow {
 
   // ---------------------------------------------------------------- investor side
 
+  /** REFACTOR (2026-12-16): this navigation ended in net::ERR_ABORTED (portal error page) — retried 4 times, 15 s apart. */
   private async investorHome(): Promise<void> {
-    await this.investor.page.goto(new URL('Redirect', this.investor.requests.urls.appBaseUrl).toString());
+    const url = new URL('Redirect', this.investor.requests.urls.appBaseUrl).toString();
+    for (let attempt = 1; ; attempt++) {
+      const error = await this.investor.page.goto(url).then(() => undefined, (e: Error) => e);
+      if (!error) return;
+      if (attempt >= 4) throw error;
+      log.investor.warn(`Investor home did not open (${error.message.split('\n')[0]}) — retrying in 15s, attempt ${attempt + 1}/4`);
+      await this.investor.page.waitForTimeout(15_000);
+    }
   }
 
   /** Status shown in the investor's Requests list. */
@@ -480,19 +488,31 @@ export class ApprovalWorkflow {
         log.workflow.info(`Request ${this.rn} reached "${status}" — workflow completed`);
         return this.context;
       }
-      log.workflow.info(`No pending task — status "${status}". Waiting up to ${idleMs / 1000}s for the next task`);
+      log.workflow.info(`No pending task — status "${status}". Waiting up to ${idleMs / 1000}s for the next task or "${this.completedStatus}"`);
       let appeared = false;
+      let completed = '';
+      // The test ends as soon as the request is complete (user, 2026-12-16): after the last payment the status can
+      // stay "بإنتظار الدفع" for a while, so the wait also re-reads the status instead of idling the full idleMs.
       await expect
         .poll(
           async () => {
             appeared = (await this.taskManagement.search(this.rn)).some((t) => OPEN_TASK_STATUSES.some((s) => t.status.includes(s))) ||
               (await (await this.investorTasks()).search(this.rn)).length > 0;
-            return appeared;
+            if (appeared) return true;
+            const now = await this.requestStatus();
+            if (now.includes(this.completedStatus)) completed = now;
+            return Boolean(completed);
           },
           { timeout: idleMs, intervals: [15_000] },
         )
         .toBe(true)
         .catch(() => undefined);
+      if (completed) {
+        this.context.finalStatus = completed;
+        this.save();
+        log.workflow.info(`Request ${this.rn} reached "${completed}" — workflow completed`);
+        return this.context;
+      }
       if (!appeared) {
         this.context.finalStatus = await this.requestStatus();
         this.save();
