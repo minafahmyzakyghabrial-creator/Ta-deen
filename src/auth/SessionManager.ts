@@ -120,7 +120,47 @@ export class SessionManager {
   private async newContext(label: string, options: BrowserContextOptions = {}): Promise<BrowserContext> {
     const mode = this.videoMode();
     const recordVideo = mode !== 'off' ? { dir: this.testInfo.outputPath(`videos-${label}`) } : undefined;
-    return this.browser.newContext({ ...(recordVideo ? { recordVideo } : {}), ...options });
+    const context = await this.browser.newContext({ ...(recordVideo ? { recordVideo } : {}), ...options });
+    // The "Muneer" accessibility widget (bottom-left floating button) sits over wizard buttons such as
+    // "تقديم الطلب" and intercepts their clicks (REFACTOR, request 78751, 2026-12-16). Hide it on every page.
+    await context.addInitScript(() => {
+      const css =
+        '.muneer-trigger-button-box, #muneer-trigger-button, [data-muneer-trigger] { display: none !important; pointer-events: none !important; }';
+      // The portal re-renders the document (the employee portal dropped a one-off <style>, 2026-12-16), so re-apply on every change.
+      const apply = () => {
+        if (!document.documentElement) return;
+        if (!document.getElementById('pw-hide-muneer')) {
+          const style = document.createElement('style');
+          style.id = 'pw-hide-muneer';
+          style.textContent = css;
+          (document.head ?? document.documentElement).appendChild(style);
+        }
+        document.querySelectorAll<HTMLElement>('.muneer-trigger-button-box, [data-muneer-trigger]').forEach((el) => {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+        });
+      };
+      new MutationObserver(apply).observe(document, { childList: true, subtree: true });
+      apply();
+    });
+    // The init script alone is not enough: on the employee task page (reached from "إدارة المهام") it did not take
+    // effect and the widget still covered the part wizard's "Next" arrow (78751, 2026-12-16). Playwright checks a
+    // locator handler before every action, so remove the widget whenever it is visible — on every page of the context.
+    const removeWidget = (page: Page) =>
+      page
+        .addLocatorHandler(
+          // .first(): the investor portal can hold several copies of the widget (same id).
+          page.locator('#muneer-trigger-button').first(),
+          async () => {
+            await page.evaluate(() =>
+              document.querySelectorAll('.muneer-trigger-button-box, [data-muneer-trigger]').forEach((el) => el.remove()),
+            );
+          },
+          { noWaitAfter: true },
+        )
+        .catch(() => undefined);
+    context.on('page', (page) => void removeWidget(page));
+    return context;
   }
 
   /** Closes every context; on failure attaches a final screenshot + video per user. */
