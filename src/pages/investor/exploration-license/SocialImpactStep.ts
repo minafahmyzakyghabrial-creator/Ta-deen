@@ -14,7 +14,7 @@ import { WizardStep } from './WizardStep';
  * "الاستخدام المحلي للأراضي" and voluntary activities are optional.
  */
 export class SocialImpactStep extends WizardStep<ExplorationLicenseData['socialImpact'] & { attachment: string }> {
-  readonly name = 'خطة الأثر الاجتماعي';
+  readonly name: string = 'خطة الأثر الاجتماعي';
 
   private section(name: string): Locator {
     return this.block(`SocialImpact.${name}`);

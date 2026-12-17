@@ -19,7 +19,7 @@ import { WizardStep } from './WizardStep';
 export class WorkPlanStep extends WizardStep<ExplorationLicenseData['workPlan'] & { attachment: string }> {
   readonly name = 'خطة العمل و الانفاق';
 
-  private section(name: string): Locator {
+  protected section(name: string): Locator {
     return this.block(`StepThree_WorkPlan_UIFlow.${name}`);
   }
 
@@ -35,6 +35,13 @@ export class WorkPlanStep extends WizardStep<ExplorationLicenseData['workPlan'] 
   }
 
   protected async fillStep(d: ExplorationLicenseData['workPlan'] & { attachment: string }): Promise<void> {
+    await this.fillTechnicalJustification(d);
+    await this.fillWorkPlanDescription(d);
+    await this.fillExpenditurePlan(d);
+  }
+
+  /** "المبررات الفنية" — overridden by the renewal wizard, which has its own rows. */
+  protected async fillTechnicalJustification(d: ExplorationLicenseData['workPlan'] & { attachment: string }): Promise<void> {
     // --- Technical justifications: mandatory on NEW requests ("حقل المبررات الفنيه اجباري");
     // popup = type select + 5 mandatory attachments (VERIFIED on TEST draft 76116).
     const justification = this.section('TechnicalJustification');
@@ -51,6 +58,10 @@ export class WorkPlanStep extends WizardStep<ExplorationLicenseData['workPlan'] 
       this.record(`المبررات الفنية = ${d.technicalJustification}`, 'filled');
     }
 
+  }
+
+  /** "وصف خطة العمل" + land ownership — overridden by the renewal wizard (objectives / means popups, no ownership). */
+  protected async fillWorkPlanDescription(d: ExplorationLicenseData['workPlan'] & { attachment: string }): Promise<void> {
     // --- Work plan description
     const description = this.section('WorkPlanDescription');
     const nature = new MultiSelect(description.locator('[role=combobox][aria-haspopup=listbox]').first());
@@ -68,6 +79,10 @@ export class WorkPlanStep extends WizardStep<ExplorationLicenseData['workPlan'] 
     if (await ownership.getByRole('radio', { checked: true }).count()) this.record('ملكية الأرض', 'kept');
     else this.record(`ملكية الأرض = ${d.landOwnership}`, await checkRadioByLabel(ownership, d.landOwnership));
 
+  }
+
+  /** Expenditure tables, drilling, rehabilitation, timeline and declarations — the same on issuance and renewal. */
+  protected async fillExpenditurePlan(d: ExplorationLicenseData['workPlan'] & { attachment: string }): Promise<void> {
     // --- Expenditure plan tables (popups)
     await this.addRowIfEmpty(this.section('StudyPlan'), 'الدراسات الاولية/المكتبية', d.deskStudy);
     await this.addRowIfEmpty(this.section('TechnicalStudy'), 'الدراسات الفنية', d.technicalStudy);

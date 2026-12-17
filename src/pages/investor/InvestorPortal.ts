@@ -3,6 +3,7 @@ import { InvestorHomePage } from './InvestorHomePage';
 import { InvestorLoginPage } from './InvestorLoginPage';
 import { RequestsPage } from './RequestsPage';
 import { ExplorationLicensePage } from './exploration-license/ExplorationLicensePage';
+import { ExplorationRenewalPage } from './exploration-renewal/ExplorationRenewalPage';
 import { PublicProjectLicensePage } from './public-projects/PublicProjectLicensePage';
 import { PublicProjectExtensionPage } from './public-projects/PublicProjectExtensionPage';
 import { SmallMiningLicensePage } from './small-mining/SmallMiningLicensePage';
@@ -28,6 +29,10 @@ export class InvestorPortal {
   }
   get explorationLicense() {
     return new ExplorationLicensePage(this.page);
+  }
+  /** "تجديد رخصة الكشف" — the exploration wizard opened with LicenseTypeId=3. */
+  get explorationRenewal() {
+    return new ExplorationRenewalPage(this.page);
   }
   get publicProjectLicense() {
     return new PublicProjectLicensePage(this.page);

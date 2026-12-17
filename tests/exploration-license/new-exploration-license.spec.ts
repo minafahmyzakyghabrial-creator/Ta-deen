@@ -60,6 +60,15 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
 /**
  * Step 1 — "مدة الرخصة والمعادن المطلوبة". Set your values here; they override the defaults.
  * Use the labels exactly as the screen shows them.
+ *
+ * Each value can also be set from the run command (the run command wins):
+ *   LICENSE_CLASS    → 'A' | 'B' | 'C' or 'أ' | 'ب' | 'ج'
+ *   LICENSE_YEARS    → '1' … '5'
+ *   LICENSE_MINERALS → one or more labels separated by ',' or '|', e.g. "ذهب,نحاس"
+ *
+ *   $env:LICENSE_CLASS="C"; $env:LICENSE_YEARS="5"; $env:LICENSE_MINERALS="كسر رخام"; npx playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium --headed
+ *
+ * PowerShell keeps $env: values for the rest of the session — clear them with Remove-Item Env:LICENSE_CLASS (etc.).
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
@@ -71,6 +80,29 @@ const LICENSE_DETAILS = {
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };
+
+/** Latin class letters accepted from the run command, mapped to the labels the screen shows. */
+const CLASS_LABELS: Record<string, string> = { A: 'أ', B: 'ب', C: 'ج', 'أ': 'أ', 'ب': 'ب', 'ج': 'ج' };
+
+{
+  const cls = readVar('LICENSE_CLASS');
+  if (cls) {
+    const label = CLASS_LABELS[cls.toUpperCase()];
+    if (!label) throw new Error(`LICENSE_CLASS must be A, B, C, أ, ب or ج (got "${cls}").`);
+    LICENSE_DETAILS.category = label;
+  }
+  const years = readVar('LICENSE_YEARS');
+  if (years) {
+    if (!/^[1-5]$/.test(years)) throw new Error(`LICENSE_YEARS must be a whole number from 1 to 5 (got "${years}").`);
+    LICENSE_DETAILS.durationYears = years;
+  }
+  const minerals = readVar('LICENSE_MINERALS');
+  if (minerals) {
+    const list = minerals.split(/[,|،]/).map((m) => m.trim()).filter(Boolean);
+    if (!list.length) throw new Error(`LICENSE_MINERALS has no mineral names (got "${minerals}").`);
+    LICENSE_DETAILS.minerals = list;
+  }
+}
 //البحص:(أي صخر ملائم للاستغلال كبحص)
 /**
  * Step 2 — "موقع الطلب": area of the land in km², placed at a random point of the region being tried.

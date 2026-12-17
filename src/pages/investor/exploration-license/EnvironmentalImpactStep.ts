@@ -19,9 +19,9 @@ const DOMAINS = ['الهواء', 'النفايات والمواد الخطرة',
  * The impacts table is not reported as mandatory; one domain row is added for completeness.
  */
 export class EnvironmentalImpactStep extends WizardStep<ExplorationLicenseData['environmentalImpact']> {
-  readonly name = 'خطة الأثر البيئي';
+  readonly name: string = 'خطة الأثر البيئي';
 
-  private section(name: string): Locator {
+  protected section(name: string): Locator {
     return this.block(`EnvironmentalImpactStudyFlow.${name}`);
   }
 
@@ -59,7 +59,11 @@ export class EnvironmentalImpactStep extends WizardStep<ExplorationLicenseData['
       this.record(`الآثار الناجمة عن أنشطة التعدين = ${d.domain} / ${d.monitoring}`, 'filled');
     }
 
-    // Applicant obligations (attestations; authorised for TEST runs)
+    await this.fillObligations();
+  }
+
+  /** Applicant obligations (attestations; authorised for TEST runs). */
+  protected async fillObligations(): Promise<void> {
     const obligations = this.section('ApplicantObligations');
     this.record('التزامات/تعهدات مقدم الطلب', (await checkAll(obligations)) ? 'filled' : 'kept');
     await expect(obligations.getByRole('checkbox', { checked: false })).toHaveCount(0);
