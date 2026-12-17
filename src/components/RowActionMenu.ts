@@ -29,11 +29,24 @@ export class RowActionMenu {
     return (await (await this.balloon()).getByRole('link', { name: action, exact: true }).count()) > 0;
   }
 
+  /**
+   * Clicks an action. The balloon can close or re-render while the table refreshes — the click then lands on the
+   * page behind it ("… subtree intercepts pointer events", TEST 77930, 2026-11-23) — so the menu is reopened and
+   * the click retried, up to 3 times.
+   */
   async click(action: string): Promise<void> {
-    const link = (await this.balloon()).getByRole('link', { name: action, exact: true });
-    if ((await link.count()) === 0) {
-      throw new Error(`Row action "${action}" is not available. Available: ${(await this.actions()).join(' | ') || 'none'}.`);
+    for (let attempt = 1; ; attempt++) {
+      const link = (await this.balloon()).getByRole('link', { name: action, exact: true });
+      if ((await link.count()) === 0) {
+        throw new Error(`Row action "${action}" is not available. Available: ${(await this.actions()).join(' | ') || 'none'}.`);
+      }
+      try {
+        await link.click({ timeout: 10_000 });
+        return;
+      } catch (error) {
+        if (attempt >= 3) throw error;
+        await this.actionCell.page().waitForTimeout(1_000);
+      }
     }
-    await link.click();
   }
 }

@@ -3,6 +3,7 @@ import { readNumber } from '@config/index';
 import { escapeRegExp } from '@utils/field-helper';
 import { inlineErrors } from '@utils/validation';
 import { trackServerActivity } from '@utils/os-waits';
+import { MultiSelect } from '@components/MultiSelect';
 import { BasePage } from '../BasePage';
 
 /**
@@ -40,6 +41,34 @@ export class TaskResponsePage extends BasePage {
    * Checklist tasks (e.g. تقييم القدرة المالية) carry one "تحققت المتطلبات / لم تتحقق المتطلبات"
    * group per item. Marks every enabled item on the visible part as met; returns how many items.
    */
+  /**
+   * Picks `option` in the visible single-select labelled `label` when it is still empty ("اختر"). Returns false when
+   * there is no such empty field. E.g. public-projects EXTENSION "مهمة تقييم الاستدامة" (type 482, TEST 77793):
+   * "حالة التصريح البيئي" — إنشائي | ساري | منتهي — is required next to the "تحققت المتطلبات" items.
+   */
+  async chooseIfEmpty(label: string, option: string): Promise<boolean> {
+    const combos = this.page.locator('[role=combobox][aria-haspopup=listbox]').filter({ visible: true });
+    for (let i = 0; i < (await combos.count()); i++) {
+      const combo = combos.nth(i);
+      const labelled = await combo.evaluate((el, text) => {
+        // Nearest ancestor holding text besides the combo itself = its field (label + control).
+        for (let p = el.parentElement, k = 0; p && k < 6; p = p.parentElement, k++) {
+          const own = p.innerText.replace((el as HTMLElement).innerText, '').trim();
+          if (own) return own.includes(text);
+        }
+        return false;
+      }, label);
+      if (!labelled) continue;
+      const select = new MultiSelect(combo);
+      if ((await select.selected()).length) return false;
+      const activity = trackServerActivity(this.page);
+      await select.select([option]);
+      await activity.idle();
+      return true;
+    }
+    return false;
+  }
+
   async markAllRequirementsMet(): Promise<number> {
     const groups = this.requirementGroups;
     const count = await groups.count();
@@ -82,14 +111,14 @@ export class TaskResponsePage extends BasePage {
     throw new Error(`The assessment wizard did not reach its submit button within ${maxParts} parts.`);
   }
 
-  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580). */
+  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580); surplus: /Request_Surplus_Response (TEST 78100). */
   /**
    * The module can answer with OutSystems' "_error.html" ("There was an error processing your request.") instead of the
    * task — seen on REFACTOR 2026-12-16 (renewal 78758, task "نظم المعلومات الجغرافية", cold module load). The task URL
    * is then reopened after a growing pause, up to TASK_PAGE_ATTEMPTS times (default 4).
    */
   async expectLoaded(requestNumber: string): Promise<void> {
-    await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
+    await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ|_Surplus)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
     const taskUrl = this.page.url();
     const tab = this.page.getByRole('tab', { name: 'الرد على الطلب' });
     const attempts = readNumber('TASK_PAGE_ATTEMPTS', 4);

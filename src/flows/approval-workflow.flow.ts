@@ -36,7 +36,12 @@ const EMPLOYEE_NOTE = 'تمت المراجعة - اختبار آلي';
 // Small mine "مراجعة الضمان المالي" (type 122): the guarantee read-only + "إفادة الموظف" comment, no decision.
 // Exploration renewal "نظم المعلومات الجغرافية" (type 237, REFACTOR 78758, 2026-12-16): the licence's location read-only +
 // "إفادة الموظف" + optional attachment, no decision — unlike the issuance GIS task (type 169), which offers "أرض متاحة".
-const NO_DECISION_TASKS = /^\s*(التقييم المالي|مراجعة نظم المعلومات الجغرافية|مراجعة الضمان المالي|نظم المعلومات الجغرافية)\s*$/;
+// Surplus licence "تقييم القدرة المالية" (type 262, TEST 78100): read-only minerals + description + optional attachment.
+// Elsewhere that task offers "تحققت المتطلبات" — options are checked first, so this applies only when none is offered.
+const NO_DECISION_TASKS = /^\s*(التقييم المالي|مراجعة نظم المعلومات الجغرافية|مراجعة الضمان المالي|نظم المعلومات الجغرافية|تقييم القدرة المالية)\s*$/;
+/** Employee-side "حالة التصريح البيئي" (إنشائي | ساري | منتهي) — "ساري" (valid) approves; PERMIT_STATUS overrides. */
+const PERMIT_STATUS_LABEL = 'حالة التصريح البيئي';
+const PERMIT_STATUS = readVar('PERMIT_STATUS') ?? 'ساري';
 /** Government entities for "الموافقات الحكومية" — chosen by the TEST owner (2026-10-26); GOV_ENTITIES overrides. */
 const DEFAULT_GOV_ENTITIES = ['وزارة الشوون البلدية والقروية والسكان', 'وزارة الطاقة', 'وزارة البيئة والمياه والزراعة', 'وزارة الداخلية'];
 
@@ -53,8 +58,10 @@ export interface PaidBill extends NotificationResult {
  * Investor To-Do tasks handled by the payment helper: "الدفع" (VERIFIED, first payment) and fee
  * tasks named "رسوم …" (seen in To-Do lists, e.g. "رسوم إيجار سطحي" — expected for the second payment).
  * Public projects (TEST 76900): "رسوم الطلب", then — after the third approval — "دفع المقابل المالي" and "دفع الايجار السطحي".
+ * Public-projects EXTENSION (TEST 77930, 2026-11-23): after the third approval the request is "بإنتظار الدفع" and the
+ * task is just "المقابل المالي" (no "دفع"). ("الضمان المالي" — the guarantee form — does not match.)
  */
-const PAYMENT_TASK = /دفع|رسوم/;
+const PAYMENT_TASK = /دفع|رسوم|المقابل المالي/;
 /** Last investor task of a public-projects licence: "الدفع" (after "دفع المقابل المالي" and "دفع الايجار السطحي"). */
 export const PUBLIC_PROJECTS_FINAL_PAYMENT = /^\s*الدفع\s*$/;
 /** Public-projects investor task "الضمان المالي" (VERIFIED on TEST 76900): guarantee number, bank, attachment, declaration. */
@@ -375,6 +382,11 @@ export class ApprovalWorkflow {
     if (options.includes('تحققت المتطلبات')) {
       const items = await response.markAllRequirementsMet();
       log.employee.info(`Requirements Are Met selected on ${items} item(s)`);
+      // Public-projects extension "مهمة تقييم الاستدامة" (type 482) also requires the permit status.
+      if (await response.chooseIfEmpty(PERMIT_STATUS_LABEL, PERMIT_STATUS)) {
+        log.employee.info(`"${PERMIT_STATUS_LABEL}": ${PERMIT_STATUS}`);
+        return `تحققت المتطلبات (${items} items) · ${PERMIT_STATUS_LABEL}: ${PERMIT_STATUS}`;
+      }
       return `تحققت المتطلبات (${items} items)`;
     }
     const multi = await response.requiredMultiSelect();

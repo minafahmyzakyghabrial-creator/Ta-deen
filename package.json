@@ -21,6 +21,8 @@
     "test:new-exploration:fast": "cross-env TEST_ENV=test RECORD=off playwright test tests/exploration-license/new-exploration-license.spec.ts --project=chromium",
     "test:public-project": "cross-env TEST_ENV=test playwright test tests/public-projects/public-project-license.spec.ts --project=chromium --headed",
     "test:public-project:extension": "cross-env TEST_ENV=test playwright test tests/public-projects/public-project-extension.spec.ts --project=chromium --headed",
+    "test:surplus": "cross-env TEST_ENV=test playwright test tests/surplus/surplus-license.spec.ts --project=chromium --headed",
+    "test:surplus:extension": "cross-env TEST_ENV=test playwright test tests/surplus/surplus-extension.spec.ts --project=chromium --headed",
     "test:small-mining": "cross-env TEST_ENV=test playwright test tests/small-mining/small-mine-license.spec.ts --project=chromium --headed",
     "test:mining": "cross-env TEST_ENV=test playwright test tests/mining/mining-license.spec.ts --project=chromium --headed",
     "test:bmq": "cross-env TEST_ENV=test playwright test tests/bmq/bmq-license.spec.ts --project=chromium --headed",

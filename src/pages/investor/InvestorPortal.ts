@@ -8,6 +8,8 @@ import { PublicProjectLicensePage } from './public-projects/PublicProjectLicense
 import { PublicProjectExtensionPage } from './public-projects/PublicProjectExtensionPage';
 import { SmallMiningLicensePage } from './small-mining/SmallMiningLicensePage';
 import { BmqLicensePage } from './bmq/BmqLicensePage';
+import { SurplusLicensePage } from './surplus/SurplusLicensePage';
+import { SurplusExtensionPage } from './surplus/SurplusExtensionPage';
 
 /**
  * Entry point to every Investor page object for ONE user session.
@@ -50,5 +52,13 @@ export class InvestorPortal {
   }
   get publicProjectExtension() {
     return new PublicProjectExtensionPage(this.page);
+  }
+  /** "إصدار رخصة فائض خام" — New Surplus Mineral Ores License. */
+  get surplusLicense() {
+    return new SurplusLicensePage(this.page);
+  }
+  /** "تمديد رخصة فائض خام" — Surplus Mineral Ores Extension. */
+  get surplusExtension() {
+    return new SurplusExtensionPage(this.page);
   }
 }

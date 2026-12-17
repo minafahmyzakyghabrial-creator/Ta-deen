@@ -97,7 +97,7 @@ export class PublicProjectLicensePage extends BasePage {
   }
 
   /** Uploads `file` into every empty slot of an attachments block (each upload removes one file input). */
-  private async uploadAllIn(block: Locator, file: string): Promise<number> {
+  protected async uploadAllIn(block: Locator, file: string): Promise<number> {
     let uploaded = 0;
     for (;;) {
       const inputs = block.locator('input[type=file]');
@@ -149,12 +149,59 @@ export class PublicProjectLicensePage extends BasePage {
     await pickDate(s1.locator('input[id$="Input_ContractExpiryDate"]'), end);
     await expect(s1.locator('input[id$="Input_LicenseExpiryDate2"]'), 'Licence expiry stays locked until the project section is complete').toBeEnabled({ timeout: 30_000 });
     await pickDate(s1.locator('input[id$="Input_LicenseExpiryDate2"]'), end);
-    await this.chooseOption(this.block('LicenseInformation.MineralsClassC_DDL').locator('[role=combobox]').first(), d.mineral);
-    const quantity = s1.locator('input[id$="Input_Wells_Amount"]').first();
-    await expect(quantity).toBeVisible({ timeout: 30_000 });
-    await quantity.fill(d.mineralQuantity);
-    await quantity.press('Tab');
+    await this.chooseMinerals(s1, d.minerals);
     await this.tickDeclarations(s1);
+  }
+
+  /**
+   * "المعادن" is a multi-select (Virtual-Select with checkboxes): every chosen mineral adds a quantity row
+   * (…-l3-133_<n>-Input_Wells_Amount). Each row is matched to its mineral by the row's own text; if a row shows
+   * no mineral name, rows are filled in selection order.
+   */
+  private async chooseMinerals(s1: Locator, minerals: PublicProjectLicenseData['step1']['minerals']): Promise<void> {
+    if (!minerals.length) throw new Error('step1.minerals is empty — choose at least one mineral.');
+    const combo = this.block('LicenseInformation.MineralsClassC_DDL').locator('[role=combobox]').first();
+    const list = new MultiSelect(combo);
+    const labels: string[] = [];
+    // One mineral per open: each pick reloads the section and closes the list (TEST 2026-11-21).
+    for (const { name } of minerals) {
+      await combo.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const label = await this.mineralLabel(list, name);
+      const activity = trackServerActivity(this.page);
+      await list.select([label]);
+      await activity.idle();
+      labels.push(label);
+    }
+    minerals = minerals.map((m, i) => ({ ...m, name: labels[i] }));
+
+    const rows = s1.locator('input[id$="Input_Wells_Amount"]').filter({ visible: true });
+    await expect(rows, `One quantity row per mineral (${minerals.length})`).toHaveCount(minerals.length, { timeout: 30_000 });
+    const rowTexts = await rows.evaluateAll((inputs) =>
+      inputs.map((input) => {
+        // Smallest ancestor that holds only this quantity input = the mineral's row.
+        let row: HTMLElement | null = input.parentElement;
+        while (row?.parentElement && row.parentElement.querySelectorAll('input[id$="Input_Wells_Amount"]').length === 1) row = row.parentElement;
+        return row?.innerText ?? '';
+      }),
+    );
+    const used = new Set<number>();
+    for (const [i, { name, quantity }] of minerals.entries()) {
+      let index = rowTexts.findIndex((text, r) => !used.has(r) && text.includes(name));
+      if (index < 0) index = i;
+      used.add(index);
+      const input = rows.nth(index);
+      await input.fill(quantity);
+      await input.press('Tab');
+      log.info(`Mineral "${name}": ${quantity} t`);
+    }
+  }
+
+  /** Exact option label for `name`: the label itself, or the ONLY option containing it (e.g. "رخام" → "أحجار الزينة: رخام"). */
+  private async mineralLabel(list: MultiSelect, name: string): Promise<string> {
+    const found = await list.find(name);
+    if (found.includes(name)) return name;
+    if (found.length === 1) return found[0];
+    throw new Error(found.length ? `Mineral "${name}" matches several options: ${found.join(' | ')} — use the exact label.` : `Mineral "${name}" is not offered.`);
   }
 
   /**
