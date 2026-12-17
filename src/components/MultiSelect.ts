@@ -53,6 +53,57 @@ export class MultiSelect extends BaseComponent {
   }
 
   /**
+   * EVERY option label, including those the virtualized list has not rendered: read from the Virtual-Select
+   * instance on the element when it exposes one, otherwise by scrolling the open list to the end.
+   */
+  async allOptions(): Promise<string[]> {
+    await this.setOpen(true);
+    const box = await this.dropbox();
+    await box.locator('.vscomp-option').first().waitFor({ timeout: 20_000 });
+    const fromInstance = await this.root.evaluate((el) => {
+      const vs = (el as unknown as { virtualSelect?: { options?: { label?: unknown }[] } }).virtualSelect;
+      return (vs?.options ?? []).map((o) => String(o.label ?? '').trim()).filter(Boolean);
+    });
+    let labels = fromInstance;
+    if (!labels.length) {
+      const seen = new Set<string>();
+      const scroller = box.locator('.vscomp-options-container').first();
+      for (let i = 0; i < 200; i++) {
+        const before = seen.size;
+        for (const t of await box.locator('.vscomp-option').allInnerTexts()) if (t.trim()) seen.add(t.trim());
+        const atEnd = await scroller.evaluate((s) => {
+          s.scrollTop += s.clientHeight;
+          return s.scrollTop + s.clientHeight >= s.scrollHeight - 1;
+        });
+        await this.page.waitForTimeout(150);
+        if (atEnd && seen.size === before) break;
+      }
+      labels = [...seen];
+    }
+    await this.setOpen(false);
+    return labels;
+  }
+
+  /**
+   * Options whose text CONTAINS `text`, found through the search box (the list is virtualized, so options
+   * outside the ~10 rendered ones are only reachable by search). The list is closed again afterwards.
+   */
+  async find(text: string): Promise<string[]> {
+    await this.setOpen(true);
+    const box = await this.dropbox();
+    await box.locator('.vscomp-option').first().waitFor({ timeout: 20_000 });
+    const search = box.locator('input.vscomp-search-input');
+    if (await search.isVisible()) {
+      await search.fill(text);
+      await this.page.waitForTimeout(500);
+    }
+    const texts = (await box.locator('.vscomp-option').allInnerTexts()).map((t) => t.trim()).filter((t) => t.includes(text));
+    if (await search.isVisible()) await search.fill('', { timeout: 2_000 }).catch(() => undefined);
+    await this.setOpen(false);
+    return texts;
+  }
+
+  /**
    * Tries the options in order (up to `max`) until one stays selected. For a list whose first option does not stick
    * (BMQ impacts popup › "المياه والمياه الجوفية" › "إجراءات التخفيف من الآثار", TEST 2026-12-08). Returns the kept one.
    */
@@ -93,10 +144,15 @@ export class MultiSelect extends BaseComponent {
     }
     const search = box.locator('input.vscomp-search-input');
     for (const label of labels) {
-      const option = box.locator('.vscomp-option').filter({ hasText: new RegExp(`^\\s*${escapeRegExp(label)}\\s*$`) });
-      // The list is virtualized (~10 options rendered at a time): filter by search when not rendered.
-      if ((await option.count()) === 0 && (await search.isVisible())) {
-        await search.fill(label);
+      // Whitespace-tolerant exact match (labels such as "أحجار الزينة: شيست و فيلايت" can carry doubled spaces).
+      const pattern = label.trim().split(/\s+/).map(escapeRegExp).join('\\s+');
+      const option = box.locator('.vscomp-option').filter({ hasText: new RegExp(`^\\s*${pattern}\\s*$`) });
+      // The list is virtualized (~10 options rendered at a time): filter by search when not rendered — the whole
+      // label first, then its part after ":" (the search does not always match a "group: name" label as a whole).
+      const terms = [label.trim(), label.split(':').pop()!.trim()].filter((t, i, all) => t && all.indexOf(t) === i);
+      for (const term of terms) {
+        if ((await option.count()) > 0 || !(await search.isVisible())) break;
+        await search.fill(term);
         await option.first().waitFor({ timeout: 5_000 }).catch(() => undefined);
       }
       if ((await option.count()) === 0) {

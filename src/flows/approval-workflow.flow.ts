@@ -36,7 +36,9 @@ const EMPLOYEE_NOTE = 'تمت المراجعة - اختبار آلي';
 // Small mine "مراجعة الضمان المالي" (type 122): the guarantee read-only + "إفادة الموظف" comment, no decision.
 // Exploration renewal "نظم المعلومات الجغرافية" (type 237, REFACTOR 78758, 2026-12-16): the licence's location read-only +
 // "إفادة الموظف" + optional attachment, no decision — unlike the issuance GIS task (type 169), which offers "أرض متاحة".
-const NO_DECISION_TASKS = /^\s*(التقييم المالي|مراجعة نظم المعلومات الجغرافية|مراجعة الضمان المالي|نظم المعلومات الجغرافية)\s*$/;
+// Surplus licence "تقييم القدرة المالية" (type 262, TEST 78100): read-only minerals + description + optional attachment.
+// Elsewhere that task offers "تحققت المتطلبات" — options are checked first, so this applies only when none is offered.
+const NO_DECISION_TASKS = /^\s*(التقييم المالي|مراجعة نظم المعلومات الجغرافية|مراجعة الضمان المالي|نظم المعلومات الجغرافية|تقييم القدرة المالية)\s*$/;
 /** Government entities for "الموافقات الحكومية" — chosen by the TEST owner (2026-10-26); GOV_ENTITIES overrides. */
 const DEFAULT_GOV_ENTITIES = ['وزارة الشوون البلدية والقروية والسكان', 'وزارة الطاقة', 'وزارة البيئة والمياه والزراعة', 'وزارة الداخلية'];
 

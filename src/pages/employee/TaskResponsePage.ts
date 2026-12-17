@@ -82,14 +82,14 @@ export class TaskResponsePage extends BasePage {
     throw new Error(`The assessment wizard did not reach its submit button within ${maxParts} parts.`);
   }
 
-  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580). */
+  /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580); surplus: /Request_Surplus_Response (TEST 78100). */
   /**
    * The module can answer with OutSystems' "_error.html" ("There was an error processing your request.") instead of the
    * task — seen on REFACTOR 2026-12-16 (renewal 78758, task "نظم المعلومات الجغرافية", cold module load). The task URL
    * is then reopened after a growing pause, up to TASK_PAGE_ATTEMPTS times (default 4).
    */
   async expectLoaded(requestNumber: string): Promise<void> {
-    await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
+    await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ|_Surplus)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
     const taskUrl = this.page.url();
     const tab = this.page.getByRole('tab', { name: 'الرد على الطلب' });
     const attempts = readNumber('TASK_PAGE_ATTEMPTS', 4);

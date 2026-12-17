@@ -23,7 +23,7 @@ export interface PortalDefinition {
   readonly authStrategy: AuthStrategyName;
 }
 
-export type AuthStrategyName = 'investor-form' | 'employee-ldap-form';
+export type AuthStrategyName = 'investor-form' | 'employee-ldap-form' | 'nafath';
 
 const PORTALS = {
   investor: {
@@ -35,6 +35,15 @@ const PORTALS = {
     key: 'employee',
     displayName: 'Employee Portal',
     authStrategy: 'employee-ldap-form',
+  },
+  /**
+   * Individuals (أفراد) log in with Nafath (/MiningPortal/NafathLogin): national ID → "تحقق". On TEST the Nafath
+   * approval is simulated — it just waits (~15 s) and lands on the same HomePage as an investor.
+   */
+  individual: {
+    key: 'individual',
+    displayName: 'Individual Portal (Nafath)',
+    authStrategy: 'nafath',
   },
 } as const satisfies Record<string, PortalDefinition>;
 
