@@ -35,7 +35,7 @@ import { StepReport } from '@pages/investor/exploration-license/WizardStep';
  *   $env:REQUEST_NUMBER="78758"; npx playwright test tests/exploration-renewal --project=chromium --headed
  */
 const RUN: { env: EnvName; request: string; bill: string; investor?: UserKey; employee?: UserKey; stopAt?: RegExp; stopAfterPayment?: boolean } = {
-  env: 'uat',
+  env: 'refactor',
   request: '',
   bill: '',
   stopAfterPayment: true,
