@@ -26,9 +26,9 @@ import { ApprovalWorkflow } from '@flows/approval-workflow.flow';
  *                  ("Error parsing the values of Mineral Codes").
  */
 const RUN: { env: EnvName; request: string; applicant: UserKey; employee: UserKey; locationType: SurplusLocationType; minerals: SurplusMineral[] | 'all' } = {
-  env: 'test',
+  env: 'refactor',
   request: '',
-  applicant: 'investor3',
+  applicant: 'investor2',
   employee: 'employee1',
   locationType: 'project',
   minerals: [
@@ -44,7 +44,7 @@ const RUN: { env: EnvName; request: string; applicant: UserKey; employee: UserKe
 const ALL_MINERALS_QUANTITY = '20000';
 
 /** Environments where submitting real requests is allowed. */
-const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'uat'];
+const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 
 if (RUN.env === 'prod') throw new Error('surplus-license.spec.ts must never run on PROD.');
 process.env.TEST_ENV = RUN.env;
