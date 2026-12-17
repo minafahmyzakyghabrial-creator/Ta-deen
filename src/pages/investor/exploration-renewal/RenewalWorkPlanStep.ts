@@ -78,10 +78,15 @@ export class RenewalWorkPlanStep extends WorkPlanStep {
       if (!existing.includes(text)) this.note(`${heading}: kept the existing entry "${existing.join(' | ')}" (configured: "${text}")`);
       return this.record(heading, 'kept');
     }
-    await slot.locator('button').filter({ hasText: /^\s*إضافة\s*$/ }).first().click();
+    // The slot may BE the button: "اهداف الكشف"'s "إضافة" follows its heading unwrapped (REFACTOR 78805, 2026-12-17).
+    // The popup's uploader loads its settings (DataActionFetchData, ServiceAPIGetAttchmentFile_Size) after it opens; a
+    // file set before they return is refused — Is_File_Extension_Valid true, Is_Success false (REFACTOR 78805, 2026-12-17).
+    const opening = trackServerActivity(this.page);
+    await slot.locator('xpath=self::button | .//button').filter({ hasText: /^\s*إضافة\s*$/ }).first().click();
     const popup = this.page.getByRole('dialog').filter({ visible: true }).last();
     await expect(popup, `"${heading}" popup`).toBeVisible();
     await expect(popup, `"${heading}" popup title`).toContainText(heading);
+    await opening.idle();
     const file = popup.locator('input[type=file]');
     if (attachment && (await file.count())) {
       const activity = trackServerActivity(this.page);
