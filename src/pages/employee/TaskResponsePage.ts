@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { readNumber } from '@config/index';
 import { escapeRegExp } from '@utils/field-helper';
 import { inlineErrors } from '@utils/validation';
 import { trackServerActivity } from '@utils/os-waits';
@@ -82,9 +83,29 @@ export class TaskResponsePage extends BasePage {
   }
 
   /** Exploration: /Request_Response; public projects: /Request_PublicProjects_Response (VERIFIED on TEST 76900); BMQ: /Licenses_BMQ/Request_BMQ_Response (TEST 78580). */
+  /**
+   * The module can answer with OutSystems' "_error.html" ("There was an error processing your request.") instead of the
+   * task — seen on REFACTOR 2026-12-16 (renewal 78758, task "نظم المعلومات الجغرافية", cold module load). The task URL
+   * is then reopened after a growing pause, up to TASK_PAGE_ATTEMPTS times (default 4).
+   */
   async expectLoaded(requestNumber: string): Promise<void> {
     await this.page.waitForURL(new RegExp(`Request(_PublicProjects|_BMQ)?_Response\\?.*In_RequestId=${requestNumber}(&|$)`), { timeout: 150_000 });
-    await expect(this.page.getByRole('tab', { name: 'الرد على الطلب' })).toBeVisible({ timeout: 150_000 });
+    const taskUrl = this.page.url();
+    const tab = this.page.getByRole('tab', { name: 'الرد على الطلب' });
+    const attempts = readNumber('TASK_PAGE_ATTEMPTS', 4);
+    for (let attempt = 1; attempt < attempts; attempt++) {
+      const loaded = await Promise.race([
+        tab.waitFor({ state: 'visible', timeout: 150_000 }).then(() => true, () => false),
+        this.page.waitForURL(/_error\.html/, { timeout: 150_000 }).then(() => false, () => false),
+      ]);
+      if (loaded) return;
+      if (!/_error\.html/.test(this.page.url())) break;
+      const pause = 15_000 * attempt;
+      console.warn(`[Task] Task page showed _error.html — reopening ${taskUrl} in ${pause / 1000}s (attempt ${attempt + 1}/${attempts})`);
+      await this.page.waitForTimeout(pause);
+      await this.page.goto(taskUrl);
+    }
+    await expect(tab).toBeVisible({ timeout: 150_000 });
   }
 
   /** Task type id from the URL (e.g. 169 = GIS, 140 = GIS review) — logged for traceability. */
@@ -163,9 +184,10 @@ export class TaskResponsePage extends BasePage {
   /** Fills the employee description if the field is present and empty. */
   async fillDescriptionIfEmpty(text: string): Promise<boolean> {
     // Small mine tasks (Licenses_MSM, TEST 77270): the "الوصف" textarea has no "اكتب هنا" placeholder.
+    // Exploration renewal GIS (type 237, REFACTOR 2026-12-16): "إفادة الموظف" is [id$=TextArea_EmployeeResponseDescription].
     const field = this.respondPanel
       .getByRole('textbox', { name: 'اكتب هنا' })
-      .or(this.respondPanel.locator('textarea[id$="TextArea_Description"], textarea[id$="TextArea_Comment"]'))
+      .or(this.respondPanel.locator('textarea[id$="TextArea_Description"], textarea[id$="TextArea_Comment"], textarea[id$="TextArea_EmployeeResponseDescription"]'))
       .filter({ visible: true });
     if ((await field.count()) === 0 || (await field.first().inputValue()).trim()) return false;
     await field.first().fill(text);

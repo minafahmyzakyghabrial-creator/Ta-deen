@@ -1,7 +1,7 @@
 import { test } from '@fixtures/test';
 import * as fs from 'fs';
 import { TaskManagementPage } from '@pages/employee/TaskManagementPage';
-process.env.TEST_ENV = 'test';
+process.env.TEST_ENV = process.env.PROBE_ENV ?? 'test';
 test.use({ employeeUser: 'employee1' });
 // Read-only probe: open the respond tab of an employee task (PROBE_REQUEST / PROBE_TASK) and dump it. Nothing is submitted.
 test('task', async ({ employee }) => {
