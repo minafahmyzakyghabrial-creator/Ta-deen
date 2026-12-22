@@ -86,17 +86,34 @@ export class PaymentPage extends BasePage {
     if (await reference.isVisible()) return;
     // Small mine "دفع رسوم الرخصة" names the button "تأكيد" (TEST 77270).
     const submit = this.page.getByRole('button', { name: /^\s*(إرسال( الرد)?|تأكيد)\s*$/ }).filter({ visible: true }).first();
-    for (const box of await this.page.getByRole('checkbox').filter({ visible: true }).all()) {
-      if (!(await box.isChecked())) await box.check();
-    }
-    const applyAll = this.page.getByRole('button', { name: 'تطبيق على الكل', exact: true });
-    if (await applyAll.isVisible()) await applyAll.click();
-    await expect(submit).toBeEnabled({ timeout: 90_000 });
-    await submit.click();
+    const send = async () => {
+      for (const box of await this.page.getByRole('checkbox').filter({ visible: true }).all()) {
+        if (!(await box.isChecked())) await box.check();
+      }
+      const applyAll = this.page.getByRole('button', { name: 'تطبيق على الكل', exact: true });
+      if (await applyAll.isVisible()) await applyAll.click();
+      await expect(submit).toBeEnabled({ timeout: 90_000 });
+      const toasts = await this.feedback.count();
+      await submit.click();
+      const said = await expect
+        .poll(() => this.feedback.textsSince(toasts), { timeout: 15_000, intervals: [1_000] })
+        .not.toEqual([])
+        .then(() => this.feedback.textsSince(toasts), () => [] as string[]);
+      if (said.length) console.warn(`[Payment] "${await submit.innerText().catch(() => 'إرسال')}" on ${url} answered: ${said.join(' | ')}`);
+    };
+    await send();
     for (let attempt = 1; attempt <= 6; attempt++) {
       if (await reference.waitFor({ timeout: 90_000 }).then(() => true, () => false)) return;
       await this.page.goto(url);
       await expect(loaded).toBeVisible({ timeout });
+      await trackServerActivity(this.page).idle();
+      // Surplus ore "رسوم إصدار الرخصة" (REFACTOR 78994, 2026-12-22): after 6 reloads the page was back to an UNTICKED
+      // acknowledgement and no reference — the first "إرسال" was never stored. A page shown unsent again is sent again.
+      const unticked = this.page.getByRole('checkbox', { checked: false }).filter({ visible: true });
+      if (!(await reference.isVisible()) && (await unticked.count())) {
+        console.warn(`[Payment] ${url} shows the acknowledgement unticked again after reload ${attempt} — sending once more`);
+        await send();
+      }
     }
     if (!(await reference.isVisible())) throw new Error(`No SADAD reference after "${await submit.innerText().catch(() => 'إرسال')}" (${url})`);
   }

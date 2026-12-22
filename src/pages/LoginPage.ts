@@ -113,7 +113,9 @@ export abstract class LoginPage extends BasePage {
    * No fixed sleeps: both are event-driven waits bounded by the navigation timeout.
    */
   async submit(timeout = 120_000): Promise<LoginOutcome> {
-    await this.submitButton.click();
+    // REFACTOR 2026-12-22: a second "تسجيل الدخول" copy appeared AFTER expectLoaded saw one (strict-mode failure twice in
+    // a row) while only one form was on screen — click the visible one.
+    await this.submitButton.filter({ visible: true }).first().click();
     const loginPath = this.urls.loginPath.toLowerCase();
 
     const result = await Promise.race([
