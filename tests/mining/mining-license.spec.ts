@@ -46,7 +46,7 @@ const RUN: {
 } = {
   env: 'refactor',
   licenses: 1,
-  explorationLicences: ['20026311567'],
+  explorationLicences: ['20260311567'],
   request: '',
   bill: '',
   investor: 'investor2',
