@@ -42,7 +42,7 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  * "تمديد رخصة مواد بناء للمشاريع العامة خارج نطاق المشروع" — investor extends an existing licence:
  *
  * Investor submits (skipped when RUN.request / REQUEST_NUMBER is set):
- *   1. Requests → "طلب جديد" → service type → 6-step wizard (Licenses_PublicProjects, LicenseTypeId=42)
+ *   1. Services → service type → 6-step wizard (Licenses_PublicProjects, LicenseTypeId=42)
  *   2. معلومات الرخصة: choose the licence (searched in the list — it renders only ~10), new contract end and
  *      licence expiry (after the current end), declarations — a licence with an open request is skipped
  *   3. Steps 2–5: declarations, empty attachment slots, Next (fails with the app's own rules if a step needs more);
@@ -67,14 +67,13 @@ test(`${SERVICE} — submit and approve @e2e`, async ({ investor, employee }, te
   let workflow: ApprovalWorkflow | undefined;
 
   const openNewRequest = async () => {
-    await investor.requests.open();
-    await investor.requests.startNewRequest(SERVICE);
+    await investor.services.startService(SERVICE);
     await extension.expectNewLoaded();
   };
 
   try {
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${SERVICE}`, async () => {
+      await test.step(`Investor: Services → ${SERVICE} → بدء الخدمة`, async () => {
         await openNewRequest();
         await extension.wizard.expectActive(0);
       });

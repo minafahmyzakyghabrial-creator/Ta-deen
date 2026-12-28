@@ -33,7 +33,7 @@ export interface RenewalSubmission {
 /**
  * Business flow: Exploration License RENEWAL ("تجديد رخصة الكشف"), investor side, up to the submitted request.
  *
- *   start()               Requests → "طلب جديد" → "تجديد رخصة الكشف" → new renewal wizard on step 1
+ *   start()               Services → "تجديد رخصة الكشف" card → "بدء الخدمة" → new renewal wizard on step 1
  *   openDraft(n)          Requests → request n → "تعديل" (continue a renewal draft)
  *   fillRequestInfo()     step 1: declarations, licence, renewal duration → Next (saves the request, returns its number)
  *   fillCurrentStep()     steps 2–9, dispatched by the wizard's own step name
@@ -68,8 +68,7 @@ export class ExplorationRenewalFlow {
   async start(): Promise<void> {
     assertMutationsAllowed('Start Exploration License Renewal request');
     this.portalHomeUrl = this.investor.page.url();
-    await this.investor.requests.open();
-    await this.investor.requests.startNewRequest(this.data.serviceType);
+    await this.investor.services.startService(this.data.serviceType);
     await this.page.expectNewLoaded();
     await this.wizard.expectActive(0);
     log.info(`Renewal wizard opened — steps: ${(await this.wizard.stepNames()).map((s, i) => `${i + 1}.${s}`).join(' | ')}`);

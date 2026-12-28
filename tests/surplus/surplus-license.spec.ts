@@ -34,7 +34,7 @@ const RUN: { env: EnvName; request: string; applicant: UserKey; employee: UserKe
   minerals: [
     { name: 'رمل', quantity: '20000' },
     { name: 'حجر جيري', quantity: '20000' },
-    { name: 'رخام', quantity: '920000' },
+    { name: 'رخام مصري', quantity: '920000' },
     { name: 'كتل الحجر الجيري', quantity: '920000' },
     { name: 'جابرو', quantity: '920000' }
   ],
@@ -65,7 +65,7 @@ const mineralsRun = readVar('MINERALS')?.trim().toLowerCase() === 'all' ? 'all' 
  * "إصدار رخصة فائض خام" (New Surplus Mineral Ores License) — from a new request until the request completes.
  *
  * Investor submits (skipped when RUN.request / REQUEST_NUMBER is set):
- *   1. Requests → "طلب جديد" → service type → 4-step wizard (Surplus_Mineral_Issuance, LicenseTypeId=11)
+ *   1. Services → service card → "بدء الخدمة" → 4-step wizard (Surplus_Mineral_Issuance, LicenseTypeId=11)
  *   2. معلومات الرخصة: national address + its attachment, licence duration, minerals + quantities, declarations
  *   3. موقع الرخصة: "مشروع" (project details + contract) or "ملكية خاصة" (deed details + 3 attachments), then the
  *      licence KML → map "تأكيد" (new random location while the map reports an overlap)
@@ -99,9 +99,8 @@ test(`Surplus mineral ores licence (${isIndividual ? 'individual' : 'company'} a
 
   try {
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
-        await investor.requests.open();
-        await investor.requests.startNewRequest(data.serviceType);
+      await test.step(`Investor: Services → ${data.serviceType} → بدء الخدمة`, async () => {
+        await investor.services.startService(data.serviceType);
         await licence.expectNewLoaded();
         await licence.wizard.expectActive(0);
       });

@@ -134,7 +134,7 @@ const LOCATION_SAVE_RETRIES = 3;
 /**
  * New Exploration License — creates a request from scratch and completes it end to end:
  *
- *   1. Investor: Requests → "طلب جديد" → service type → new wizard
+ *   1. Investor: Services → service type → new wizard
  *   2. Step 1 "معلومات الطلب": declarations, LICENSE_DETAILS (above), geologist
  *   3. Step 2 "موقع الطلب": generate a clockwise KML → upload → "انظر على الخريطة" → map iframe;
  *      on a map error ("تقاطع المواقع", …) generate a new KML elsewhere and retry until "تأكيد" works
@@ -203,9 +203,8 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
 
   try {
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
-        await investor.requests.open();
-        await investor.requests.startNewRequest(data.serviceType);
+      await test.step(`Investor: Services → ${data.serviceType} → بدء الخدمة`, async () => {
+        await investor.services.startService(data.serviceType);
         await license.expectNewLoaded();
         await wizard.expectActive(0);
       });

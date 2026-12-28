@@ -39,7 +39,7 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  * "إصدار رخصة مواد بناء للمشاريع العامة خارج نطاق المشروع" — from a new request to the final payment.
  *
  * Investor submits (skipped when RUN.request / REQUEST_NUMBER is set):
- *   1. Requests → "طلب جديد" → service type → 6-step wizard (Licenses_PublicProjects, LicenseTypeId=29)
+ *   1. Services → service type → 6-step wizard (Licenses_PublicProjects, LicenseTypeId=29)
  *   2. معلومات الرخصة: project, contract dates, licence expiry, minerals + quantities, declarations
  *   3. موقع الرخصة: project KML + licence KML outside it, licence map "تأكيد" (retries on overlap)
  *   4. خطة العمل والإنفاق: company info, production plan, extraction method, development works, equipment, attachments
@@ -74,9 +74,8 @@ test('Public projects building-materials licence: submit and approve to the fina
 
   try {
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
-        await investor.requests.open();
-        await investor.requests.startNewRequest(data.serviceType);
+      await test.step(`Investor: Services → ${data.serviceType} → بدء الخدمة`, async () => {
+        await investor.services.startService(data.serviceType);
         await licence.expectNewLoaded();
         await licence.wizard.expectActive(0);
       });

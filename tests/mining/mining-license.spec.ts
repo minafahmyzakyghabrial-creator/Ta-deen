@@ -69,7 +69,7 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  * "إصدار رخصة تعدين" (mining licence) — from a new request to "مكتمل". Same Licenses_MSM wizard and page object as the
  * small mine licence (tests/small-mining), opened with In_LicenseType=8:
  *
- *   1. Investor: Requests → "طلب جديد" → "إصدار رخصة تعدين" → 10-step wizard (Licenses_MSM)
+ *   1. Investor: Services → "إصدار رخصة تعدين" → 10-step wizard (Licenses_MSM)
  *   2. معلومات الرخصة: declarations, exploration licence (RUN.explorationLicences), duration, minerals
  *   3. موقع الرخصة: "حدد جزءًا من الموقع" — a part of the exploration licence under 1 km² (the licence corners shrunk),
  *      checked on the map and confirmed ("نجاح"); another part is tried when the map refuses one
@@ -168,9 +168,8 @@ async function createAndCompleteLicence(investor: InvestorPortal, employee: Empl
     // ---------------------------------------------------------------- investor wizard
     let wizardOpen = false;
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
-        await investor.requests.open();
-        await investor.requests.startNewRequest(data.serviceType);
+      await test.step(`Investor: Services → ${data.serviceType} → بدء الخدمة`, async () => {
+        await investor.services.startService(data.serviceType);
         await wizard.expectLoaded();
         await wizard.wizard.expectActive(0);
       });

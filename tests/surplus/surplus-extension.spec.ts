@@ -48,7 +48,7 @@ const licenceToExtend = readVar('LICENCE_NUMBER') ?? (applicant === RUN.applican
  * "تمديد رخصة فائض خام" (Surplus Mineral Ores Extension) — the applicant extends an active surplus licence:
  *
  * Applicant submits (skipped when RUN.request / REQUEST_NUMBER is set):
- *   1. Requests → "طلب جديد" → service type → 4-step wizard (Surplus_Mineral_Issuance, LicenseTypeId=28)
+ *   1. Services → service type → 4-step wizard (Surplus_Mineral_Issuance, LicenseTypeId=28)
  *   2. معلومات الرخصة: the licence (its details and national address load from it), "مدة الرخصة", "نوع التمديد" with its
  *      quantities (unused quantity per licence mineral, or new minerals), 3 attachments, declarations
  *   3. موقع الرخصة: READ-ONLY — the original location, every control disabled, no upload, no map — just Next
@@ -78,9 +78,8 @@ test(`Surplus mineral ores licence extension (${extensionType}): submit and appr
 
   try {
     if (!requestNumber) {
-      await test.step(`${applicant}: Requests → طلب جديد → ${data.serviceType}`, async () => {
-        await investor.requests.open();
-        await investor.requests.startNewRequest(data.serviceType);
+      await test.step(`${applicant}: Services → ${data.serviceType} → بدء الخدمة`, async () => {
+        await investor.services.startService(data.serviceType);
         await extension.expectNewLoaded();
         await extension.wizard.expectActive(0);
       });

@@ -14,7 +14,7 @@ import { trackServerActivity } from '@utils/os-waits';
 /**
  * "تحويل رخصة منجم صغير" (small mine licence transfer) — transferor submits, pays, transferee + employee tasks → "مكتمل".
  *
- *   Transferor: Requests → طلب جديد → "تحويل رخصة منجم صغير" → /MiningLicense/TransferMiningRequestDetail?LicenseTypeId=17
+ *   Transferor: Services → "تحويل رخصة منجم صغير" → بدء الخدمة → /MiningLicense/TransferMiningRequestDetail?LicenseTypeId=17
  *     1 اختر الرخصة   licence (Virtual-Select whose dropbox never shows on TEST → setValue) + eligibility "مؤهل"
  *     2 تفاصيل التحويل transferee CR / unified number (company name auto-fills), declaration, reason → saves the draft
  *     3 الدفعة        "القبول" (non-refundable fee) → التالي → bill "رسوم إرسال النقل" 10000 → payment utility
@@ -170,8 +170,7 @@ async function submitTransferor(transferor: InvestorPortal): Promise<void> {
   if (state.requestNumber) {
     await page.goto(new URL(`/MiningLicense/TransferMiningRequestDetail?LicenseRequest_Id=${state.requestNumber}&Is_View=false&LicenseTypeId=17`, page.url()).toString());
   } else {
-    await transferor.requests.open();
-    await transferor.requests.startNewRequest('تحويل رخصة منجم صغير');
+    await transferor.services.startService('تحويل رخصة منجم صغير');
   }
   await waitForWizard(page);
   await dump(page, 'transferor-opened');

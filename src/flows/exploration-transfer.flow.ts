@@ -162,7 +162,7 @@ export interface TransferContext {
 /**
  * Exploration License TRANSFER — drives one transfer from the transferor's request to the licence changing owner.
  *
- *   submitTransferorRequest()  transferor: Requests → "طلب جديد" → "تحويل رخصة الكشف" → configured licence + CR → submit
+ *   submitTransferorRequest()  transferor: Services → "تحويل رخصة الكشف" → "بدء الخدمة" → configured licence + CR → submit
  *   run()                      every round handles exactly ONE pending task, looking in this order at
  *                                1. Task Management (employee) — any open task of the request
  *                                2. transferee To-Do — invitation review, 8-step wizard, transfer fee
@@ -245,10 +245,8 @@ export class ExplorationTransferWorkflow {
     }
     assertMutationsAllowed('Submit Exploration License Transfer request');
     const s = this.scenario;
-    const requests = this.transferor.requests;
     await this.home(this.transferor);
-    await requests.open();
-    await requests.startNewRequest('تحويل رخصة الكشف');
+    await this.transferor.services.startService('تحويل رخصة الكشف');
     const form = new TransferRequestPage(this.transferor.page);
     await form.expectLoaded();
     await form.selectLicense(s.licenseNumber);

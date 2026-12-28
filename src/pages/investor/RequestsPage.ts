@@ -93,6 +93,7 @@ export class RequestsPage extends BasePage {
   }
 
   /**
+   * LEGACY — new requests now start from the Services page (investor.services.startService); kept for the _explore probes.
    * "طلب جديد" → dialog "إنشاء طلب جديد" → choose "نوع الخدمة" → "التالي".
    * VERIFIED on TEST: opens /Licenses_Explorations/Exploration_License?IsView=false&LicenseTypeId=2
    * for "إصدار رخصة كشف" (no request number until step 1 is saved).
