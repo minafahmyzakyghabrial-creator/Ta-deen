@@ -8,7 +8,7 @@ import { deepMerge, loadOptionalTestData } from './test-data';
  *   test-data/common/new-exploration-request.json  or  test-data/<env>/new-exploration-request.json
  */
 export interface NewExplorationRequestData {
-  /** "نوع الخدمة" in the "إنشاء طلب جديد" dialog. */
+  /** Service name: the card title in "الخدمات" (older envs: "نوع الخدمة" in the "إنشاء طلب جديد" dialog). */
   readonly serviceType: string;
   readonly requestInfo: {
     /** فئة الرخصة: أ | ب | ج — أ/ب reveal القدرة الفنية (geology experts); ج does not. */

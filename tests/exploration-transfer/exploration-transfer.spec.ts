@@ -11,7 +11,7 @@ const AUTHORISED_ENVS: readonly EnvName[] = ['test', 'refactor', 'uat'];
 /**
  * Exploration License Transfer (تحويل رخصة الكشف) — three positive end-to-end scenarios.
  *
- *   transferor: Requests → طلب جديد → تحويل رخصة الكشف → configured licence + transferee CR → documents → submit
+ *   transferor: الخدمات → بدء الخدمة: تحويل رخصة الكشف → configured licence + transferee CR → documents → submit
  *   transferee: To-Do "مراجعة طلب تحويل رخصة كشف" → approve → To-Do "تقديم نماذج تحويل رخصة الكشف" → 8 steps → submit
  *   employee:   GIS + Field Inspection (parallel) → … → assessments → consolidated → reviews → approvals 1–5
  *   payments:   transferor application fee, transferee transfer fee (payment notification utility)

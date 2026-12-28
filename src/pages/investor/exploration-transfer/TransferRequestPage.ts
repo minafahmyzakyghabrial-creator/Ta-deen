@@ -37,7 +37,7 @@ export interface TransfereeCompany {
 
 /**
  * Transferor form "طلب تحويل رخصة كشف" — /Licenses_Exploration_Transfer/ExplorationTransferRequest?LicenseRequest_Id=0…
- * Opened from Requests → "طلب جديد" → service "تحويل رخصة الكشف".
+ * Opened from "الخدمات" → search → "بدء الخدمة": service "تحويل رخصة الكشف".
  *
  * VERIFIED on TEST (2026-10-30, investor3): ONE page (no wizard), accordion sections inside block
  * TransferRequest_Flow.TransferRequest_WB:

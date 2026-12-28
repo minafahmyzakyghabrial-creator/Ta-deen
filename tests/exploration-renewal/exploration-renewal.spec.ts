@@ -53,7 +53,7 @@ if (RUN.stopAt) process.env.WORKFLOW_IDLE_MS ??= String(10 * 60_000);
 /**
  * Renew Exploration License ("تجديد رخصة الكشف") — investor and employee sides, from a new request to "مكتمل":
  *
- *   1. Requests → "طلب جديد" → "تجديد رخصة الكشف" → renewal wizard (LicenseTypeId 3 on REFACTOR, 23 on UAT)
+ *   1. "الخدمات" → search → "بدء الخدمة": "تجديد رخصة الكشف" → renewal wizard (LicenseTypeId 3 on REFACTOR, 23 on UAT)
  *   2. Step 1 "معلومات الطلب": declarations, the configured licence, renewal duration → Next (request number)
  *   3. Step 2 "موقع الطلب": the licence's coordinates, read-only
  *   4. Steps 3–8: work plan, financial capability, social and environmental studies, attachments, terms
@@ -99,7 +99,7 @@ test(`Exploration License Renewal: ${resumed ? `continue request ${resumed}` : '
     }
 
     if (!resumed || /مسودة/.test(status)) {
-      await test.step(resumed ? `Investor: open renewal draft ${requestNumber}` : `Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
+      await test.step(resumed ? `Investor: open renewal draft ${requestNumber}` : `Investor: الخدمات → بدء الخدمة: ${data.serviceType}`, async () => {
         if (!resumed) return flow.start();
         await flow.openDraft(requestNumber);
       });

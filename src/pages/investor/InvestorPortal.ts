@@ -2,6 +2,7 @@ import { Page } from '@playwright/test';
 import { InvestorHomePage } from './InvestorHomePage';
 import { InvestorLoginPage } from './InvestorLoginPage';
 import { RequestsPage } from './RequestsPage';
+import { ServicesPage } from './ServicesPage';
 import { ExplorationLicensePage } from './exploration-license/ExplorationLicensePage';
 import { ExplorationRenewalPage } from './exploration-renewal/ExplorationRenewalPage';
 import { PublicProjectLicensePage } from './public-projects/PublicProjectLicensePage';
@@ -28,6 +29,10 @@ export class InvestorPortal {
   }
   get requests() {
     return new RequestsPage(this.page);
+  }
+  /** Side menu "الخدمات" — the services catalogue where new requests start (search → "بدء الخدمة"). */
+  get services() {
+    return new ServicesPage(this.page);
   }
   get explorationLicense() {
     return new ExplorationLicensePage(this.page);

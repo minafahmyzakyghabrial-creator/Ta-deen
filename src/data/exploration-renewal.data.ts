@@ -22,7 +22,7 @@ export interface ExplorationRenewalData {
   readonly investor: UserKey;
   /** Employee who completes the Task Management tasks and approvals. */
   readonly employee: UserKey;
-  /** Service name in the "طلب جديد" dialog (VERIFIED on REFACTOR, 2026-12-16). */
+  /** Service name: the card title in "الخدمات" (older envs: the "طلب جديد" dialog option). VERIFIED on REFACTOR. */
   readonly serviceType: string;
   /** Renewal-only popups of step 3 ("المبررات الفنية" and "وصف خطة العمل"). */
   readonly workPlan: RenewalWorkPlanTexts;

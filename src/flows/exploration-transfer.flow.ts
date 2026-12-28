@@ -162,7 +162,7 @@ export interface TransferContext {
 /**
  * Exploration License TRANSFER — drives one transfer from the transferor's request to the licence changing owner.
  *
- *   submitTransferorRequest()  transferor: Requests → "طلب جديد" → "تحويل رخصة الكشف" → configured licence + CR → submit
+ *   submitTransferorRequest()  transferor: "الخدمات" → search → "بدء الخدمة": "تحويل رخصة الكشف" → configured licence + CR → submit
  *   run()                      every round handles exactly ONE pending task, looking in this order at
  *                                1. Task Management (employee) — any open task of the request
  *                                2. transferee To-Do — invitation review, 8-step wizard, transfer fee

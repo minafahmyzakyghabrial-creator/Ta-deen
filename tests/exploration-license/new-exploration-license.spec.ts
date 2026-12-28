@@ -41,10 +41,10 @@ import { splitRules, WizardValidationError } from '@utils/validation';
 const RUN: { env: EnvName; licenses: number; request: string; investor: UserKey; employee: UserKey; stopAt?: RegExp } = {
   env: 'refactor',
   licenses: 1,
-  request: '',
+  request: '79196',
   investor: 'investor2',
   employee: 'employee1',
- // stopAt: /خطة العمل و الانفاق/,
+ stopAt: /موافقة المستوي الخامس/,
 };
 
 /** Environments where creating and completing new requests is allowed. */
@@ -72,11 +72,11 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  */
 const LICENSE_DETAILS = {
   /** فئة الرخصة: 'أ' | 'ب' | 'ج'  ('ج' has no geology expert — the wizard does not show "القدرة الفنية") */
-  category: 'أ',
+  category: 'ج',
   /** مدة الرخصة (سنوياً): '1' … '5' */
   durationYears: '1',
   /** المعادن: one or more, e.g. ['ذهب'] or ['ذهب', 'نحاس'] — the list depends on the category */
-  minerals: ['كسر رخام'],
+  minerals: ['البحص:(أي صخر ملائم للاستغلال كبحص)'],
   /** المجمع التعديني: 'داخل المجمعات التعدينية' | 'خارج المجمعات التعدينية' */
   miningComplex: 'خارج المجمعات التعدينية',
 };
@@ -108,7 +108,7 @@ const CLASS_LABELS: Record<string, string> = { A: 'أ', B: 'ب', C: 'ج', 'أ': 
  * Step 2 — "موقع الطلب": area of the land in km², placed at a random point of the region being tried.
  * A larger area overlaps existing licences ("تقاطع المواقع") more often, so expect more map attempts.
  */
-const LAND_AREA_KM2 = 3;
+const LAND_AREA_KM2 = 0.9;
 
 /**
  * Step 2 — shape of the generated land. Both have exactly LAND_AREA_KM2:
@@ -134,7 +134,7 @@ const LOCATION_SAVE_RETRIES = 3;
 /**
  * New Exploration License — creates a request from scratch and completes it end to end:
  *
- *   1. Investor: Requests → "طلب جديد" → service type → new wizard
+ *   1. Investor: "الخدمات" → search the service → "بدء الخدمة" → new wizard
  *   2. Step 1 "معلومات الطلب": declarations, LICENSE_DETAILS (above), geologist
  *   3. Step 2 "موقع الطلب": generate a clockwise KML → upload → "انظر على الخريطة" → map iframe;
  *      on a map error ("تقاطع المواقع", …) generate a new KML elsewhere and retry until "تأكيد" works
@@ -203,7 +203,7 @@ async function createAndCompleteLicense(investor: InvestorPortal, employee: Empl
 
   try {
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
+      await test.step(`Investor: الخدمات → بدء الخدمة: ${data.serviceType}`, async () => {
         await investor.requests.open();
         await investor.requests.startNewRequest(data.serviceType);
         await license.expectNewLoaded();

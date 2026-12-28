@@ -33,7 +33,7 @@ export interface RenewalSubmission {
 /**
  * Business flow: Exploration License RENEWAL ("تجديد رخصة الكشف"), investor side, up to the submitted request.
  *
- *   start()               Requests → "طلب جديد" → "تجديد رخصة الكشف" → new renewal wizard on step 1
+ *   start()               "الخدمات" → search → "بدء الخدمة": "تجديد رخصة الكشف" → new renewal wizard on step 1
  *   openDraft(n)          Requests → request n → "تعديل" (continue a renewal draft)
  *   fillRequestInfo()     step 1: declarations, licence, renewal duration → Next (saves the request, returns its number)
  *   fillCurrentStep()     steps 2–9, dispatched by the wizard's own step name

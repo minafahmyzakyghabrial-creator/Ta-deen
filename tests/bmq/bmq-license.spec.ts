@@ -47,15 +47,15 @@ const RUN: {
   employee: UserKey;
   stopAt?: RegExp;
 } = {
-  env: 'uat',
+  env: 'refactor',
   licenses: 1,
-  explorationLicences: ['20260303810'],
-  request: '',
+  explorationLicences: [''],
+  request: '79200',
   continueOpenRequest: false,
   bill: '',
-  investor: 'investor1',
+  investor: 'investor2',
   employee: 'employee1',
-  //stopAt: /الامتثال الفني/,
+ //stopAt: /مراجعة نظم المعلومات الجغرافية/,
 };
 
 /** Environments where creating, paying and completing new requests is allowed. */
@@ -73,7 +73,7 @@ test.use({ investorUser: RUN.investor, employeeUser: RUN.employee });
  * "إصدار رخصة محجر مواد بناء" (BMQ licence) — from a new request to "مكتمل". Same Licenses_MSM wizard and page object as the
  * small mine licence (tests/small-mining), opened from the service "إصدار رخصة محجر مواد بناء" (In_LicenseType not verified yet):
  *
- *   1. Investor: Requests → "طلب جديد" → "إصدار رخصة تعدين" → 10-step wizard (Licenses_MSM)
+ *   1. Investor: "الخدمات" → search → "بدء الخدمة": "إصدار رخصة تعدين" → 10-step wizard (Licenses_MSM)
  *   2. معلومات الرخصة: declarations, exploration licence (RUN.explorationLicences), duration, minerals
  *   3. موقع الرخصة: "حدد جزءًا من الموقع" — a part of the exploration licence under 1 km² (the licence corners shrunk),
  *      checked on the map and confirmed ("نجاح"); another part is tried when the map refuses one
@@ -172,7 +172,7 @@ async function createAndCompleteLicence(investor: InvestorPortal, employee: Empl
     // ---------------------------------------------------------------- investor wizard
     let wizardOpen = false;
     if (!requestNumber) {
-      await test.step(`Investor: Requests → طلب جديد → ${data.serviceType}`, async () => {
+      await test.step(`Investor: الخدمات → بدء الخدمة: ${data.serviceType}`, async () => {
         await investor.requests.open();
         await investor.requests.startNewRequest(data.serviceType);
         await wizard.expectLoaded();

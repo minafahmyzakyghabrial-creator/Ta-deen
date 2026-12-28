@@ -1,5 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { BasePage } from '../BasePage';
+import { ServicesPage } from './ServicesPage';
 
 export class RequestNotFoundError extends Error {
   constructor(requestNumber: string, detail = '') {
@@ -93,12 +94,23 @@ export class RequestsPage extends BasePage {
   }
 
   /**
-   * "طلب جديد" → dialog "إنشاء طلب جديد" → choose "نوع الخدمة" → "التالي".
-   * VERIFIED on TEST: opens /Licenses_Explorations/Exploration_License?IsView=false&LicenseTypeId=2
-   * for "إصدار رخصة كشف" (no request number until step 1 is saved).
+   * Starts a new request for a service — every test goes through here.
+   *
+   *   - side menu "الخدمات" → search the service → "بدء الخدمة" on its card (REFACTOR 2026-12-27, where the Requests
+   *     screen no longer has "طلب جديد") — used whenever the environment shows that menu entry;
+   *   - otherwise the older "طلب جديد" → dialog "إنشاء طلب جديد" → "نوع الخدمة" → "التالي" (VERIFIED on TEST: opens
+   *     /Licenses_Explorations/Exploration_License?IsView=false&LicenseTypeId=2 for "إصدار رخصة كشف").
+   * Either way no request number exists until the wizard's step 1 is saved.
    */
   async startNewRequest(serviceType: string): Promise<void> {
-    await this.page.getByRole('button', { name: /طلب جديد/ }).filter({ visible: true }).first().click();
+    const services = new ServicesPage(this.page);
+    const oldButton = this.page.getByRole('button', { name: /طلب جديد/ }).filter({ visible: true });
+    if (!(await oldButton.count()) && (await services.isAvailable())) {
+      await services.open();
+      await services.startService(serviceType);
+      return;
+    }
+    await oldButton.first().click();
     const dialog = this.page.getByRole('dialog').last();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('combobox').selectOption({ label: serviceType });

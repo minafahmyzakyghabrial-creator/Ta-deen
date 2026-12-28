@@ -14,7 +14,7 @@ import { trackServerActivity } from '@utils/os-waits';
 /**
  * "تحويل رخصة منجم صغير" (small mine licence transfer) — transferor submits, pays, transferee + employee tasks → "مكتمل".
  *
- *   Transferor: Requests → طلب جديد → "تحويل رخصة منجم صغير" → /MiningLicense/TransferMiningRequestDetail?LicenseTypeId=17
+ *   Transferor: الخدمات → بدء الخدمة: "تحويل رخصة منجم صغير" → /MiningLicense/TransferMiningRequestDetail?LicenseTypeId=17
  *     1 اختر الرخصة   licence (Virtual-Select whose dropbox never shows on TEST → setValue) + eligibility "مؤهل"
  *     2 تفاصيل التحويل transferee CR / unified number (company name auto-fills), declaration, reason → saves the draft
  *     3 الدفعة        "القبول" (non-refundable fee) → التالي → bill "رسوم إرسال النقل" 10000 → payment utility
